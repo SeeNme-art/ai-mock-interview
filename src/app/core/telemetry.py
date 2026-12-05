@@ -13,6 +13,7 @@ _NUMBER_FIELDS = frozenset({"turn", "chars", "duration_ms", "total_tokens", "tok
 _LABEL_FIELDS = frozenset({"env", "python", "version", "mode", "status", "span", "span_type", "trace_name"})
 _LABEL = re.compile(r"[a-zA-Z0-9_.-]{1,80}\Z")
 _EVENT = re.compile(r"[a-z][a-z0-9_.]{0,79}\Z")
+_OPERATION_ID = re.compile(r"[0-9a-f]{32}\Z")
 
 
 def error_code(exc: BaseException) -> str:
@@ -44,6 +45,8 @@ def safe_fields(fields: Any) -> dict[str, Any]:
         if key in _NUMBER_FIELDS and type(value) is int and value >= 0:
             result[key] = value
         elif key in _LABEL_FIELDS and isinstance(value, str) and _LABEL.fullmatch(value):
+            result[key] = value
+        elif key == "operation_id" and isinstance(value, str) and _OPERATION_ID.fullmatch(value):
             result[key] = value
         elif key == "error_code" and isinstance(value, str) and value in ERROR_CODES:
             result[key] = value

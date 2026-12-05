@@ -184,6 +184,7 @@ async function planningPage() {
 
 async function interviewPage() {
   const form = byId("answer-form");
+  const failure = byId("operation-failure");
   let state;
   function render(result) {
     if (state && result.revision < state.revision) return;
@@ -191,10 +192,25 @@ async function interviewPage() {
     if (state.phase === "FINISHED") { location.replace(view("report")); return; }
     const turn = state.current;
     const working = state.resume;
+    const operation = state.operation;
+    // A failed evaluation can still finish the turn and leave feedback for the report.
+    const failed = operation?.status === "failed" && (operation.kind !== "evaluate_answer" || turn?.state === "processing");
     const waiting = turn?.state === "awaiting_answer";
+    const canAdvance = !turn && !working && (!failed || state.progress.closed > 0);
     byId("question-meta").textContent = turn ? `第 ${turn.seq} 题 · ${types[turn.task_type]}${turn.round_no ? " · 追问 " + turn.round_no : ""}` : "";
-    byId("question").textContent = turn?.state === "processing" ? "正在处理已保存的回答" :
-      turn?.question ?? (working ? "正在准备题目" : "当前题已处理");
+    const idleQuestion = failed ? "题目暂未加载" : "当前题已处理";
+    byId("question").textContent = !failed && turn?.state === "processing" ? "正在处理已保存的回答" :
+      turn?.question ?? (working ? "正在准备题目" : idleQuestion);
+    failure.hidden = !failed;
+    if (failed) {
+      if (turn) {
+        failure.textContent = "本题处理失败。你可以跳过整题或结束面试。";
+      } else if (canAdvance) {
+        failure.textContent = "题目加载失败。你可以再次点击「下一题」，或结束面试。";
+      } else {
+        failure.textContent = "首题加载失败。你可以结束本场面试。";
+      }
+    }
     byId("progress").max = state.progress.planned || 5;
     byId("progress").value = state.progress.closed;
     byId("progress-text").textContent = `已处理 ${state.progress.closed} / ${state.progress.planned} 题`;
@@ -203,7 +219,7 @@ async function interviewPage() {
     saved.hidden = !turn?.answer;
     saved.textContent = turn?.answer ? "已保存的回答\n" + turn.answer : "";
     byId("continue").hidden = !working;
-    byId("next").hidden = Boolean(turn || working);
+    byId("next").hidden = !canAdvance;
     byId("skip").hidden = !turn;
     byId("abort").disabled = false;
   }
@@ -220,7 +236,7 @@ async function interviewPage() {
     await api(`/turns/${turn.turn_id}/answer`, "POST", {exchange_id: turn.exchange_id, expected_revision: state.revision,
       answer: form.elements.answer.value});
     form.elements.answer.value = "";
-    notice("回答已保存，正在处理。");
+    notice("回答已保存。");
     await settle();
   }));
   byId("skip").addEventListener("click", handle(byId("skip"), async () => {

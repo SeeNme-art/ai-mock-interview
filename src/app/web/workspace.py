@@ -4,13 +4,16 @@ from __future__ import annotations
 from contextlib import closing
 from datetime import UTC, datetime
 import json
+import logging
 from pathlib import Path
+import sqlite3
 from threading import Lock
 from typing import Literal
 
 from app.config import Settings
 from app.core.logging_setup import log_event
-from app.db.business import SessionError, check_business_schema, find_session
+from app.core.telemetry import error_code
+from app.db.business import OWNER_ID, SessionError, check_business_schema, find_session
 from app.db.sqlite import canonical_json, connect, sha256
 from app.kb.seed import read_seed
 from app.kb.store import import_seed
@@ -158,6 +161,22 @@ class Workspace:
             state["resume"] = {"operation_id": operation["operation_id"], "kind": "answer", "reason": "score_pending"}
         return {**state, **self.preferences(session_id)}
 
+    def _fail_queued_operation(self, session_id: str, operation_id: str) -> bool:
+        """Publish the failure only if the accepted operation is still current and queued."""
+        now = datetime.now(UTC).isoformat()
+        with closing(connect(self.db)) as db, db:
+            updated = db.execute("""UPDATE operation SET status='failed',error_code='UNEXPECTED_ERROR',updated_at=?
+                                    WHERE id=? AND session_id=? AND owner_id=? AND status='queued'
+                                    AND EXISTS (
+                                        SELECT 1 FROM interview_session s
+                                        WHERE s.id=operation.session_id AND s.owner_id=operation.owner_id
+                                        AND s.delete_state='none' AND s.control_epoch=operation.expected_epoch
+                                    )""", (now, operation_id, session_id, OWNER_ID))
+            if updated.rowcount == 0:
+                return False
+            db.execute("UPDATE interview_session SET revision=revision+1 WHERE id=?", (session_id,))
+        return True
+
     def process(self, session_id: str, operation_id: str) -> None:
         """Run an accepted job to its next saved boundary. A restart can resume it explicitly."""
         with self._lock:
@@ -184,7 +203,12 @@ class Workspace:
             if state["phase"] == "FINISHED":
                 generate_report(self.db, session_id)
         except Exception as exc:
-            log_event("web.operation.pending", operation_id=operation_id, error_type=type(exc).__name__)
+            try:
+                status = "failed" if self._fail_queued_operation(session_id, operation_id) else "unchanged"
+            except sqlite3.Error:
+                status = "write_failed"
+            log_event("web.operation.exception", level=logging.WARNING, operation_id=operation_id,
+                      status=status, error_code=error_code(exc))
         finally:
             with self._lock:
                 self._active_jobs.remove(operation_id)

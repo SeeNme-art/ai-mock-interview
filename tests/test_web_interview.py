@@ -16,6 +16,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from app.config import Settings
+from app.core.logging_setup import ConsoleFormatter, JsonFormatter
 from app.db.business import MIGRATIONS, SessionError
 from app.db.sqlite import connect
 from app.kb.seed import read_seed
@@ -25,6 +26,7 @@ from app.services.answers import accept_answer
 from app.services.budget import CloudLimits, PriceSnapshot, Usage, configure_budget, invoke_budgeted
 from app.services.document_text import MAX_DOCUMENT_BYTES
 from app.services.model_gateway import DeepSeekGateway
+from app.web.workspace import Workspace
 
 
 def synthetic_docx(paragraphs, *, preamble=""):
@@ -358,13 +360,111 @@ class WebInterviewTests(unittest.TestCase):
         self.assertEqual(report["source"], "example")
         self.assertEqual(report["counts"]["answered"], 5)
 
+    def test_background_answer_exception_fails_queued_operation_and_keeps_saved_answer(self):
+        session, revision, _ = self.configured()
+        base = f"/sessions/{session}"
+        self.request("POST", base + "/start", key="start", body={"expected_revision": revision}, status=202)
+        before = self.request("GET", base + "/state")
+        turn = before["current"]
+        answer = "SAVED_ANSWER_PRIVATE"
+        secret = "BACKGROUND_EXCEPTION_PRIVATE"
+        route = f"/turns/{turn['turn_id']}/answer"
+        body = {"exchange_id": turn["exchange_id"], "expected_revision": before["revision"], "answer": answer}
+        with self.assertLogs("app", level="INFO") as logs, patch(
+            "app.workflow.interview.resume_interview", side_effect=RuntimeError(secret),
+        ):
+            receipt = self.request("POST", route, key="answer", status=202, body=body)
+
+        operation = receipt["operation_id"]
+        saved = self.request("GET", f"/operations/{operation}")
+        self.assertEqual((saved["status"], saved["error_code"]), ("failed", "UNEXPECTED_ERROR"))
+        state = self.request("GET", base + "/state")
+        self.assertEqual((state["operation"]["status"], state["revision"]), ("failed", before["revision"] + 2))
+        self.assertEqual(state["current"]["answer"], answer)
+        self.assertEqual(state["progress"]["answered"], 1)
+        self.assertIsNone(state["resume"])
+        self.assertNotIn(secret, json.dumps(saved))
+        self.assertNotIn(secret, json.dumps(state))
+
+        record, = logs.records
+        formatted = JsonFormatter().format(record)
+        event = json.loads(formatted)
+        self.assertEqual((event["level"], event["event"]), ("WARNING", "web.operation.exception"))
+        self.assertEqual(event["fields"], {"operation_id": operation, "status": "failed", "error_code": "RUNTIME_ERROR"})
+        console = ConsoleFormatter().format(record)
+        self.assertIn(operation, console)
+        for output in (formatted, console, *logs.output):
+            for private in (secret, answer, "Traceback"):
+                self.assertNotIn(private, output)
+
+        self.assertEqual(self.request("POST", route, key="answer", status=202, body=body), receipt)
+        self.assertEqual(self.request("GET", base + "/state"), state)
+
+    def test_background_exception_does_not_overwrite_a_nonqueued_operation(self):
+        session, revision, _ = self.configured()
+        base = f"/sessions/{session}"
+        with patch.object(Workspace, "process"):
+            receipt = self.request("POST", base + "/start", key="start", status=202,
+                                   body={"expected_revision": revision})
+        operation = receipt["operation_id"]
+        before = self.request("GET", base + "/state")
+        path = self.root / "interviews.db"
+        for status in ("running", "recovery_required", "succeeded", "failed", "cancelled"):
+            with self.subTest(status=status):
+                def transition_then_fail(*args, **kwargs):
+                    with closing(connect(path)) as db, db:
+                        db.execute("UPDATE operation SET status=?,error_code=?,updated_at=? WHERE id=?",
+                                   (status, "EXISTING_CODE", "2026-12-05T00:00:00+00:00", operation))
+                    raise RuntimeError("synthetic late failure")
+
+                with self.assertLogs("app", level="WARNING") as logs, patch(
+                    "app.workflow.interview.resume_interview", side_effect=transition_then_fail,
+                ):
+                    self.request("POST", base + "/resume", key="resume", status=202,
+                                 body={"operation_id": operation, "expected_revision": before["revision"]})
+                with closing(connect(path, readonly=True)) as db:
+                    saved = db.execute("SELECT status,error_code,updated_at FROM operation WHERE id=?",
+                                       (operation,)).fetchone()
+                self.assertEqual(tuple(saved), (status, "EXISTING_CODE", "2026-12-05T00:00:00+00:00"))
+                self.assertEqual(self.request("GET", base + "/state")["revision"], before["revision"])
+                self.assertEqual(logs.records[0].fields["status"], "unchanged")
+
+    def test_failure_write_rolls_back_and_allows_explicit_resume(self):
+        session, revision, _ = self.configured()
+        base = f"/sessions/{session}"
+        with patch.object(Workspace, "process"):
+            receipt = self.request("POST", base + "/start", key="start", status=202,
+                                   body={"expected_revision": revision})
+        operation = receipt["operation_id"]
+        before = self.request("GET", base + "/state")
+        path = self.root / "interviews.db"
+        with closing(connect(path)) as db, db:
+            db.execute("""CREATE TRIGGER fail_revision BEFORE UPDATE OF revision ON interview_session
+                          BEGIN SELECT RAISE(ABORT,'STORAGE_EXCEPTION_PRIVATE'); END""")
+        body = {"operation_id": operation, "expected_revision": before["revision"]}
+        with self.assertLogs("app", level="WARNING") as logs, patch(
+            "app.workflow.interview.resume_interview", side_effect=RuntimeError("WORKER_EXCEPTION_PRIVATE"),
+        ):
+            self.request("POST", base + "/resume", key="resume", status=202, body=body)
+        self.assertEqual(self.request("GET", base + "/state"), before)
+        record, = logs.records
+        self.assertEqual(record.fields["status"], "write_failed")
+        self.assertEqual(record.fields["operation_id"], operation)
+        self.assertNotIn("EXCEPTION_PRIVATE", JsonFormatter().format(record))
+
+        with closing(connect(path)) as db, db:
+            db.execute("DROP TRIGGER fail_revision")
+        self.request("POST", base + "/resume", key="resume-again", status=202, body=body)
+        recovered = self.request("GET", base + "/state")
+        self.assertEqual(recovered["operation"]["status"], "succeeded")
+        self.assertIsNotNone(recovered["current"]["question"])
+
     def test_saved_answer_survives_process_restart_and_text_mode_has_no_score(self):
         session, revision, _ = self.configured(source="text")
         base = f"/sessions/{session}"
         self.request("POST", base + "/start", key="start", body={"expected_revision": revision}, status=202)
         state = self.request("GET", base + "/state")
         turn = state["current"]
-        from app.web.workspace import Workspace
         with patch.object(Workspace, "process"):
             saved = self.request("POST", f"/turns/{turn['turn_id']}/answer", key="answer",
                                  body={"exchange_id": turn["exchange_id"], "expected_revision": state["revision"],
