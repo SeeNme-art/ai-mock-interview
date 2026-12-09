@@ -102,6 +102,16 @@ $env:OBSERVE_STORE_IO = "false"
 
 首版题库包含 Agent、RAG 和后端各 10 题。启动后的首次规划会同步内置题库。扩库后如使用向量排序，需要重建本地索引。知识专项选择 8 题时至少选择两个方向。
 
+普通和实验工作台都从各自的 `DATA_DIR` 读取题库及索引。默认目录是仓库的 `data`。模型已准备好时，先停止使用目标目录的工作台，使用装有 `requirements-embed.txt` 的 Python 执行以下两条命令。自定义过 `DATA_DIR` 的实例请将第一行改成该实例的实际路径。
+
+```powershell
+$workbenchData = Resolve-Path '.\data'
+.\.venv\Scripts\python.exe -X utf8 scripts/question_bank.py --db "$workbenchData/question_bank.db" import
+.\.venv\Scripts\python.exe -X utf8 scripts/question_search.py --db "$workbenchData/question_bank.db" --model-dir "$workbenchData/index/bge-small-zh-v1.5" --index-dir "$workbenchData/index/questions" rebuild
+```
+
+重新启动后，在面试规划页勾选「用本地向量检索排序」并生成计划。成功时显示「已使用本地向量检索排序」。索引缺失或与题库修订不匹配时，页面说明原因并使用审核题库顺序；刷新后可以查看本次计划实际使用的方式。
+
 材料和检索调试集见 [M4 验收说明](docs/项目设计/记录/阶段审阅-M4首版补齐.md)。真实问答试测及保留结果见 [M5 验收](docs/项目设计/记录/阶段审阅-M5验收与演示.md)。
 
 已准备本地模型和索引时，可给 `scripts/interview_plan.py build` 增加 `--vector`，使用确认后的 JD 和技能排序同方向、同难度的审核候选。索引或模型不可用时保留 SQLite 规划与回退原因。

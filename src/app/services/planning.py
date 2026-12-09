@@ -142,7 +142,16 @@ def show_plan(path: Path, session_id: str) -> dict:
         session = find_session(db, session_id)
         if version < 2 or not session["plan_version"]:
             raise PlanningError("ILLEGAL_ACTION", "会话还没有计划，请先生成计划", current_revision=session["revision"])
-        return _summary(db, session)
+        result = _summary(db, session)
+        receipt = db.execute("""SELECT result_refs_json FROM operation
+                                WHERE session_id=? AND kind='rebuild_plan' AND status='succeeded'
+                                AND json_extract(result_refs_json, '$.plan_version')=?""",
+                             (session_id, session["plan_version"])).fetchone()
+        if receipt:
+            retrieval = json.loads(receipt["result_refs_json"]).get("retrieval")
+            if retrieval is not None:
+                result["retrieval"] = retrieval
+        return result
 
 
 def _checked_session(db: sqlite3.Connection, session_id: str, expected_revision: int, key: str, digest: str):
@@ -166,8 +175,11 @@ def _rank(bank: Path, vector: tuple[Path, Path], session: sqlite3.Row, direction
     model_dir, index_dir = vector
     try:
         from app.kb.embedding import LocalChineseEmbedder
-        from app.kb.retrieval import search_questions
+        from app.kb.retrieval import IndexUnavailable, search_questions
+    except (ImportError, OSError, RuntimeError, ValueError):
+        return questions, set(), {"method": "sqlite", "reason": "VECTOR_UNAVAILABLE"}
 
+    try:
         embedder = LocalChineseEmbedder(model_dir)
         # Ranking only applies to the exact reviewed rows read for this plan.
         ordered = {}
@@ -181,6 +193,8 @@ def _rank(bank: Path, vector: tuple[Path, Path], session: sqlite3.Row, direction
                 ordered[(question["id"], question["revision"], question["content_hash"])] = position
             if results:
                 versions[direction] = {name: results[0][name] for name in ("index_version", "query_version")}
+    except IndexUnavailable as exc:
+        return questions, set(), {"method": "sqlite", "reason": exc.reason}
     except (ImportError, OSError, RuntimeError, ValueError):
         return questions, set(), {"method": "sqlite", "reason": "VECTOR_UNAVAILABLE"}
     if not ordered:

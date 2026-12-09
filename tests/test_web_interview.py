@@ -2,6 +2,7 @@ from pathlib import Path
 from contextlib import closing
 from functools import partial
 from io import BytesIO
+from importlib.util import find_spec
 import json
 import sys
 from tempfile import TemporaryDirectory
@@ -168,6 +169,49 @@ class WebInterviewTests(unittest.TestCase):
         wider = self.request("PATCH", route, key="two-eight", status=202, body={
             "expected_revision": plan["revision"], "choices": {"directions": ["rag", "agent"], "question_count": 8}})
         self.assertEqual((wider["counts"]["knowledge"], len(wider["items"])), (8, 8))
+
+    @unittest.skipUnless(find_spec("faiss") and find_spec("fastembed"), "requires optional vector dependencies")
+    def test_vector_plan_uses_workspace_index_and_preserves_fallback_reason_on_reload(self):
+        from app.kb.retrieval import rebuild_index
+
+        class FixtureEmbedder:
+            dimension = 2
+            model_id = "web-regression"
+
+            def embed(self, texts):
+                return [(1, 0) for _ in texts]
+
+        session, revision, _ = self.configured()
+        base = f"/sessions/{session}"
+        index = self.root / "index/questions"
+        bank = self.root / "question_bank.db"
+        embedder = FixtureEmbedder()
+
+        def plan(key, vector):
+            nonlocal revision
+            result = self.request("PATCH", base + "/config", key=key, status=202,
+                                  body={"expected_revision": revision, "choices": {}, "vector": vector})
+            revision = result["revision"]
+            self.assertEqual(self.request("GET", base + "/plan"), result)
+            self.assertEqual(len(result["items"]), 5)
+            return result
+
+        with patch("app.kb.embedding.LocalChineseEmbedder", return_value=embedder) as model:
+            self.assertEqual(plan("missing", True)["retrieval"], {"method": "sqlite", "reason": "INDEX_MISSING"})
+            model.assert_called_with(self.root / "index/bge-small-zh-v1.5")
+
+            seed = read_seed(ROOT / "data/seeds/knowledge_questions.json")
+            partial = self.root / "partial.db"
+            import_seed(partial, seed.model_copy(update={"questions": seed.questions[:10]}))
+            rebuild_index(partial, index, embedder)
+            self.assertEqual(plan("stale", True)["retrieval"], {"method": "sqlite", "reason": "INDEX_STALE"})
+
+            manifest = rebuild_index(bank, index, embedder)
+            self.assertEqual(len(manifest["questions"]), 30)
+            ranked = plan("aligned", True)["retrieval"]
+            self.assertEqual(ranked["method"], "faiss")
+            self.assertEqual({v["index_version"] for v in ranked["versions"].values()}, {manifest["index_version"]})
+            self.assertNotIn("retrieval", plan("disable-vector", False))
 
     def test_cloud_mode_is_explicit_and_uses_validated_feedback(self):
         contexts = []

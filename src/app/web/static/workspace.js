@@ -161,7 +161,20 @@ async function planningPage() {
     byId("plan-items").replaceChildren(...plan.items.map(item =>
       node("li", [types[item.task_type], directions[item.dimension], item.difficulty === "basic" ? "基础" : "应用"].join(" · "))));
     const hints = [...plan.hints];
-    if (plan.retrieval) hints.push(plan.retrieval.method === "faiss" ? "已使用本地向量检索排序。" : "向量检索不可用，已改用审核题库顺序。");
+    form.elements.vector.checked = Boolean(plan.retrieval);
+    if (plan.retrieval?.method === "faiss") {
+      hints.push("已使用本地向量检索排序。");
+    } else if (plan.retrieval) {
+      const reasons = {
+        INDEX_MISSING: "本地题库索引缺失，请先重建索引。",
+        INDEX_STALE: "索引与当前审核题库或向量配置不匹配，请重建索引。",
+        INDEX_INVALID: "本地题库索引读取或校验失败，请检查后重建。",
+        BANK_CHANGED: "生成计划时审核题库已更新。",
+        INDEX_CHANGED: "生成计划时索引版本已切换。",
+        NO_RANKED_CANDIDATES: "向量检索没有返回符合条件的候选题。",
+      };
+      hints.push((reasons[plan.retrieval.reason] ?? "本地向量检索不可用，请检查模型和依赖。") + "本次已改用审核题库顺序。");
+    }
     byId("plan-hints").replaceChildren(...hints.map(text => node("p", text, "muted")));
     start.disabled = false;
   }
