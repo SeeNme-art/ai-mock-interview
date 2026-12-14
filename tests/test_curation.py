@@ -47,6 +47,24 @@ class CurationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting_rubric"):
             promote(self.bank, self.review, self.today)
 
+    def test_optional_extension_is_audited_and_can_be_imported_alongside_baseline(self):
+        from tempfile import TemporaryDirectory
+        from app.kb.store import import_seed, list_questions
+
+        extension = read_seed(SEED.with_name("knowledge_extension.json"))
+        self.assertEqual({q.dimension for q in extension.questions}, {"agent", "rag", "backend"})
+        for q in extension.questions:
+            self.assertEqual(audit(q, extension, self.today), [])
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "bank.db"
+            import_seed(path, self.bank)
+            before = list_questions(path)
+            import_seed(path, extension)
+            import_seed(path, self.bank)
+            combined = list_questions(path)
+            self.assertEqual(len(combined), len(before) + 3)
+            self.assertEqual([row for row in combined if row["id"] in {q["id"] for q in before}], before)
+
     def test_explicit_review_and_retirement_preserve_original(self):
         approved = promote(self.bank, self.review, self.today)
         self.assertEqual(approved.questions[-1].status, "verified")

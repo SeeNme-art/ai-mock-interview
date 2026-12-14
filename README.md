@@ -110,6 +110,8 @@ $env:OBSERVE_STORE_IO = "false"
 
 首版题库包含 Agent、RAG 和后端各 10 题。启动后的首次规划会同步内置题库。扩库后如使用向量排序，需要重建本地索引。知识专项选择 8 题时至少选择两个方向。
 
+可选扩展包含 [LangGraph 子图](https://docs.langchain.com/oss/python/langgraph/use-subgraphs)、[FAISS 自定义编号](https://github.com/facebookresearch/faiss/wiki/Pre--and-post-processing) 和 [SQLite 外键](https://www.sqlite.org/foreignkeys.html) 各一题。停止工作台，在完成默认种子导入后运行 `python scripts/question_bank.py --db data/question_bank.db import --seed data/seeds/knowledge_extension.json`，再重建向量索引。全量 33 题和原版 30 题的检索实验需分开统计。复现实验可以另选空目录。
+
 普通和实验工作台都从各自的 `DATA_DIR` 读取题库及索引。默认目录是仓库的 `data`。模型已准备好时，先停止使用目标目录的工作台，使用装有 `requirements-embed.txt` 的 Python 执行以下两条命令。自定义过 `DATA_DIR` 的实例请将第一行改成该实例的实际路径。
 
 ```powershell

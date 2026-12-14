@@ -1,0 +1,135 @@
+{
+  "sources": [
+    {
+      "id": "src-agent-subgraph-memory",
+      "title": "LangGraph 子图持久化",
+      "locator": "https://docs.langchain.com/oss/python/langgraph/use-subgraphs",
+      "section": "Subgraph persistence",
+      "source_type": "official_docs",
+      "source_version": "LangGraph Python 1.2.22 本地复核",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "id": "src-rag-flat-external-id",
+      "title": "FAISS 自定义向量编号",
+      "locator": "https://github.com/facebookresearch/faiss/wiki/Pre--and-post-processing",
+      "section": "The IndexIDMap",
+      "source_type": "official_docs",
+      "source_version": "FAISS 1.16.0 本地复核",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "id": "src-backend-foreign-key-scope",
+      "title": "SQLite 外键启用条件",
+      "locator": "https://www.sqlite.org/foreignkeys.html",
+      "section": "Enabling Foreign Key Support",
+      "source_type": "official_docs",
+      "source_version": "SQLite 3.53.1 本地复核",
+      "checked_at": "2026-12-14"
+    }
+  ],
+  "questions": [
+    {
+      "id": "agent-subgraph-memory",
+      "stable_faiss_id": 111,
+      "revision": 1,
+      "dimension": "agent",
+      "difficulty": "applied",
+      "content": "父图已启用检查点，连续两次调用同一子图时，如何让它只记住本次调用，或在同一线程内接续上次状态？",
+      "objective": "按任务选择子图持久化范围",
+      "answer_points": [
+        "子图编译时默认的 None 让每次调用从独立状态开始，单次执行中可继承父图的检查点能力。",
+        "需要同线程跨调用累积时，子图编译设 checkpointer=True，父图启用检查点并保持线程标识。"
+      ],
+      "acceptable_alternatives": [
+        "用两次调用的计数器示例区分每次重置与跨次累积。"
+      ],
+      "common_errors": [
+        "把 False 解释成调用内仍可依靠检查点中断恢复。",
+        "认为同一父图线程必然使默认子图累积状态。"
+      ],
+      "applicable_dimensions": [
+        "correctness",
+        "depth"
+      ],
+      "tags": [
+        "LangGraph",
+        "子图",
+        "持久化"
+      ],
+      "status": "verified",
+      "checked_at": "2026-12-14",
+      "source_refs": [
+        "src-agent-subgraph-memory"
+      ]
+    },
+    {
+      "id": "rag-flat-external-id",
+      "stable_faiss_id": 211,
+      "revision": 1,
+      "dimension": "rag",
+      "difficulty": "applied",
+      "content": "题库重建后向量顺序可能变化，用 IndexFlatL2 时，怎样让检索返回稳定的业务编号？",
+      "objective": "将检索编号与插入位置解耦",
+      "answer_points": [
+        "裸 IndexFlatL2 的顺序编号取决于添加位置，不应把它当成稳定题号。",
+        "用 IndexIDMap 包装空索引，再通过 add_with_ids 一起添加向量和对应的稳定 64 位整数编号。"
+      ],
+      "acceptable_alternatives": [
+        "单独保存与本次索引绑定的位置到题号映射，查询时按同一版本转换。"
+      ],
+      "common_errors": [
+        "直接对裸 IndexFlatL2 调用 add_with_ids。",
+        "按旧位置表解释重建后的结果。"
+      ],
+      "applicable_dimensions": [
+        "correctness",
+        "depth"
+      ],
+      "tags": [
+        "FAISS",
+        "IndexIDMap",
+        "题库索引"
+      ],
+      "status": "verified",
+      "checked_at": "2026-12-14",
+      "source_refs": [
+        "src-rag-flat-external-id"
+      ]
+    },
+    {
+      "id": "backend-foreign-key-scope",
+      "stable_faiss_id": 311,
+      "revision": 1,
+      "dimension": "backend",
+      "difficulty": "applied",
+      "content": "应用已在事务内执行 PRAGMA foreign_keys=ON，为什么同一连接仍可能没有启用外键检查，应该怎样确认？",
+      "objective": "识别外键设置的连接范围和事务时机",
+      "answer_points": [
+        "在多语句事务内切换外键检查不会生效，即便没有报错。",
+        "在支持外键的 SQLite 上对每个连接在事务外启用，并查询 PRAGMA foreign_keys 核实返回 1。"
+      ],
+      "acceptable_alternatives": [
+        "在连接池创建连接时完成设置和读回检查，遇到不支持时明确拒绝依赖该约束。"
+      ],
+      "common_errors": [
+        "认为数据库文件会永久保存该连接的开关状态。",
+        "把事务内语句无异常视为开关已经生效。"
+      ],
+      "applicable_dimensions": [
+        "correctness",
+        "depth"
+      ],
+      "tags": [
+        "SQLite",
+        "外键",
+        "事务"
+      ],
+      "status": "verified",
+      "checked_at": "2026-12-14",
+      "source_refs": [
+        "src-backend-foreign-key-scope"
+      ]
+    }
+  ]
+}
