@@ -51,6 +51,15 @@ CREATE TABLE IF NOT EXISTS span (
 );
 CREATE INDEX IF NOT EXISTS idx_span_trace ON span(trace_id);
 CREATE INDEX IF NOT EXISTS idx_trace_started ON trace(started_ms DESC);
+CREATE TABLE IF NOT EXISTS span_usage (
+  span_id TEXT PRIMARY KEY,
+  tokens_in INTEGER NOT NULL CHECK (typeof(tokens_in)='integer' AND tokens_in>=0),
+  tokens_out INTEGER NOT NULL CHECK (typeof(tokens_out)='integer' AND tokens_out>=0)
+);
+CREATE TRIGGER IF NOT EXISTS remove_span_usage AFTER DELETE ON span
+BEGIN
+  DELETE FROM span_usage WHERE span_id=OLD.id;
+END;
 CREATE TABLE IF NOT EXISTS deleted_trace_session (
   digest TEXT PRIMARY KEY,
   deleted_ms INTEGER NOT NULL
@@ -84,6 +93,12 @@ class SpanRecord:
     output: Any = None
     error: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+
+
+_SPAN_QUERY = """SELECT s.*,u.tokens_in,u.tokens_out FROM span s
+                 LEFT JOIN span_usage u ON s.id=u.span_id """
 
 
 def _metadata(row: sqlite3.Row) -> dict[str, Any]:
@@ -217,6 +232,11 @@ class ObserveStore:
                         for s in spans
                     ],
                 )
+                conn.executemany("DELETE FROM span_usage WHERE span_id=?", [(s.id,) for s in spans])
+                conn.executemany("INSERT OR REPLACE INTO span_usage VALUES (?,?,?)", [
+                    (s.id, s.tokens_in, s.tokens_out) for s in spans
+                    if all(type(n) is int and 0 <= n < 2**63 for n in (s.tokens_in, s.tokens_out))
+                ])
             conn.commit()
         except Exception:  # noqa: BLE001 —— 采集失败绝不影响业务
             conn.rollback()
@@ -267,14 +287,14 @@ class ObserveStore:
     def list_spans(self, trace_id: str) -> list[dict[str, Any]]:
         with closing(self._connect()) as conn:
             rows = conn.execute(
-                "SELECT * FROM span WHERE trace_id = ? ORDER BY started_ms ASC, duration_ms DESC",
+                _SPAN_QUERY + "WHERE s.trace_id = ? ORDER BY s.started_ms ASC, s.duration_ms DESC",
                 (trace_id,),
             )
             return [_metadata(r) for r in rows]
 
     def get_span(self, span_id: str) -> dict[str, Any] | None:
         with closing(self._connect()) as conn:
-            row = conn.execute("SELECT * FROM span WHERE id = ?", (span_id,)).fetchone()
+            row = conn.execute(_SPAN_QUERY + "WHERE s.id = ?", (span_id,)).fetchone()
             return _metadata(row) if row else None
 
     def summary(self) -> dict[str, int]:

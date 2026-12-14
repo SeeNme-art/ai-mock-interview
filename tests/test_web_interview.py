@@ -364,7 +364,10 @@ class WebInterviewTests(unittest.TestCase):
         steps = {s["name"]: s for s in detail["spans"]}
         self.assertEqual(steps["deepseek.probe.1"]["parent_id"], steps["decide_follow_up"]["id"])
         for attempt in (1, 2):
-            self.assertEqual(steps[f"deepseek.evaluate.{attempt}"]["parent_id"], steps["evaluate_answer"]["id"])
+            node = steps[f"deepseek.evaluate.{attempt}"]
+            self.assertEqual(node["parent_id"], steps["evaluate_answer"]["id"])
+            self.assertEqual((node["tokens_in"], node["tokens_out"]), (180, 20))
+        self.assertIn("输入 180 · 输出 20 token", self.client.get("/observe/traces/t_" + receipt["operation_id"]).text)
         self.assertNotIn(answer, str(detail))
         self.assertEqual(self.request("GET", "/observe/traces?session_id=other")["items"], [])
         prompts = scoring_prompts["记录命中的题目和修订号"]

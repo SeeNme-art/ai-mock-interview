@@ -187,7 +187,8 @@ def span(name: str, type_: str, input: Any = None) -> Iterator[SpanHandle]:
         parent = _current_trace.get()
         if parent is not None:
             parent.spans.append(SpanRecord(handle.id, handle.trace_id, handle.parent_id, handle.name, handle.type,
-                                           handle.started_ms, duration_ms, status, error=error))
+                                           handle.started_ms, duration_ms, status, error=error,
+                                           tokens_in=handle.tokens_in, tokens_out=handle.tokens_out))
         if parent is not None and (handle.tokens_in or handle.tokens_out):
             parent.total_tokens += (handle.tokens_in or 0) + (handle.tokens_out or 0)
 

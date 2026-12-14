@@ -78,6 +78,8 @@ class TelemetryTests(unittest.TestCase):
         self.store.flush()
         trace = self.store.list_traces()[0]
         node = self.store.list_spans(trace["id"])[0]
+        self.assertEqual((node["tokens_in"], node["tokens_out"]), (12, 7))
+        self.assertEqual(self.store.get_span(node["id"]), node)
         self.assertEqual((trace["status"], trace["total_tokens"], node["error"]),
                          ("error", 19, "RUNTIME_ERROR"))
         with closing(sqlite3.connect(self.path / "observe.db")) as conn:

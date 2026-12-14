@@ -26,8 +26,10 @@ class RetentionTests(unittest.TestCase):
                     db.execute("INSERT INTO trace VALUES (?,?,?,?,?,?,?,?)", (name, "session", "test", "ok", start, 1, 0, None))
                     db.execute("INSERT INTO span VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                                (name, name, None, "test", "chain", start, 1, None, None, "ok", None))
+                    db.execute("INSERT INTO span_usage VALUES (?,?,?)", (name, 12, 3))
             expire_observation(path, cutoff)
             with closing(connect(path, readonly=True)) as db:
+                self.assertEqual([r[0] for r in db.execute("SELECT span_id FROM span_usage")], ["new"])
                 for table in ("trace", "span"):
                     self.assertEqual([r[0] for r in db.execute(f"SELECT id FROM {table}")], ["new"])
 

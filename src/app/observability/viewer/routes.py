@@ -198,6 +198,11 @@ def page_detail(trace_id: str) -> HTMLResponse:
             "</div>"
         )
         payload = ""
+        if s["type"] == "llm":
+            if s["tokens_in"] is None:
+                payload += "<small>用量未记录</small>"
+            else:
+                payload += f"<small>输入 {int(s['tokens_in'])} · 输出 {int(s['tokens_out'])} token</small>"
         if s["input"]:
             payload += f"<details><summary>input</summary><pre>{html.escape(s['input'])}</pre></details>"
         if s["output"]:
