@@ -130,10 +130,31 @@ def _write(path: Path, value: dict):
         stream.write("\n")
 
 
-def run(split: str, directory: Path, settings: Settings, *, transport=None) -> dict:
+NEW_SETS = {
+    "calibration": "7683ebd67dbd207824f9b4b876a2a64d1ad49b1628b2bd3988a6ea785ca6703e",
+    "independent": "a4cabc2f7fb5b89efdcb6579214ccc2bf8c173410b07d71ed2746d90912f5db6",
+}
+
+
+def frozen_cases() -> list[dict]:
+    cases = []
+    for name, digest in NEW_SETS.items():
+        raw = (DATASET.parent / f"{name}.json").read_text(encoding="utf-8")
+        if sha256(raw.encode()).hexdigest() != digest:
+            raise ValueError("独立试测样本指纹不符")
+        cases.extend(json.loads(raw)["cases"])
+    return cases
+
+
+def run(split: str, directory: Path, settings: Settings, *, transport=None, independent=False) -> dict:
+    if split not in {"debug", "holdout"}:
+        raise ValueError("试测分组无效")
     gates = json.loads(GATES.read_text(encoding="utf-8"))
     limits = gates["trial"]
     samples, labels = load_samples(DATASET)
+    if independent:
+        samples["core"] = frozen_cases()
+        labels["core"] = NEW_SETS
     seed = read_seed(SEED)
     bank = {question.id: question for question in seed.questions if question.status == "verified"}
     validate_labels(samples, bank)
@@ -145,14 +166,15 @@ def run(split: str, directory: Path, settings: Settings, *, transport=None) -> d
     if (planned > limits["max_requests"] or limits["max_requests"] > 40
             or highest * planned > limits["budget_nanos"] or limits["budget_nanos"] > 120_000_000):
         raise ValueError("试测计划超出已批准的预算或调用次数")
-    fingerprint = {"labels": labels["core"], "price": asdict(price), "limits": limits,
+    fingerprint = {"live": transport is None, "labels": labels["core"], "price": asdict(price), "limits": limits,
                    "gate_version": gates["version"], "seed_sha256": sha256(SEED.read_bytes()).hexdigest(),
                    "gates_sha256": sha256(GATES.read_bytes()).hexdigest(),
-                   "code_sha256": {path.name: sha256(path.read_bytes()).hexdigest() for path in (
+                   "code_sha256": {path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest() for path in (
                        Path(__file__), ROOT / "src/app/services/model_steps.py",
                        ROOT / "src/app/services/model_gateway.py", ROOT / "src/app/services/budget.py",
                        ROOT / "src/app/services/probing.py", ROOT / "src/app/services/scoring.py",
-                       ROOT / "src/app/services/evaluation.py")}}
+                       ROOT / "src/app/services/evaluation.py",
+                       ROOT / "src/app/schemas/probing.py", ROOT / "src/app/schemas/scoring.py")}}
     path = directory / "meter.db"
     gateway = DeepSeekGateway(path, settings, price, max_input_tokens=limits["input_limit"],
                               **({"transport": transport} if transport else {}))
@@ -196,12 +218,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("split", choices=("debug", "holdout"))
     parser.add_argument("--run-dir", type=Path, default=DEFAULT_RUN)
+    parser.add_argument("--independent", action="store_true", help="use the new matched and held-out sets")
     parser.add_argument("--approved", action="store_true", help="explicitly allow the budgeted synthetic calls")
     args = parser.parse_args()
     if not args.approved:
         parser.error("真实试测需要 --approved")
     try:
-        result = run(args.split, args.run_dir, Settings())
+        result = run(args.split, args.run_dir, Settings(), independent=args.independent)
     except (ValueError, OSError) as exc:
         print(f"试测停止：{getattr(exc, 'code', type(exc).__name__)}", file=sys.stderr)
         return 1
