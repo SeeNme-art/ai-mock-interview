@@ -47,7 +47,7 @@ def synthetic_pdf(*, text=None, pages=1, encrypted=False):
     writer = PdfWriter()
     for _ in range(pages):
         page = writer.add_blank_page(width=595, height=842)
-        if text:
+        if text and _ == 0:
             page[NameObject("/Resources")] = DictionaryObject({
                 NameObject("/Font"): DictionaryObject({
                     NameObject("/F1"): DictionaryObject({
@@ -123,6 +123,7 @@ class WebInterviewTests(unittest.TestCase):
         cases = [
             (b"RAW_PRIVATE_MARKER", "pdf", 422, "DOCUMENT_INVALID"),
             (b"RAW_PRIVATE_MARKER", "docx", 422, "DOCUMENT_INVALID"),
+            (synthetic_pdf(text="RAW_PRIVATE_MARKER", pages=2), "pdf", 422, "DOCUMENT_PARTIAL"),
             (synthetic_pdf(), "pdf", 422, "DOCUMENT_NO_TEXT"),
             (synthetic_pdf(encrypted=True), "pdf", 422, "DOCUMENT_ENCRYPTED"),
             (synthetic_pdf(pages=21), "pdf", 422, "DOCUMENT_LIMIT"),

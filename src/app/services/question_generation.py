@@ -49,15 +49,24 @@ def propose_first(path: Path, bank: Path, session_id: str, operation_id: str, ep
     context["sources"] = [source["id"] for source in q["sources"]]
     try:
         output = model.question(session_id, operation_id, slot["id"], context)
-        text = output.get("question")
-        if (set(output) != {"question", "source_id"} or output["source_id"] not in context["sources"]
-                or not isinstance(text, str) or not text.isprintable() or not 8 <= len(text) <= 400
-                or not re.fullmatch(r"[^?？]+[?？]", text) or not _key(text)
-                or _key(text) == _key(q["content"]) or any(_key(p) in _key(text) for p in q["answer_points"])
+        if not isinstance(output, dict) or set(output) != {"question", "source_id"}:
+            return Candidate(None, q, "pilot_schema")
+        if output["source_id"] not in context["sources"]:
+            return Candidate(None, q, "pilot_source")
+        text = output["question"]
+        text = text.strip() if isinstance(text, str) else ""
+        if (not text.isprintable() or not 8 <= len(text) <= 400 or not _key(text)
+                or not re.fullmatch(r"[^?？]+[?？]", text)):
+            return Candidate(None, q, "pilot_format")
+        if _key(text) == _key(q["content"]):
+            return Candidate(None, q, "pilot_duplicate")
+        if (any(_key(p) in _key(text) for p in q["answer_points"])
                 or re.search(r"参考答案|正确答案|你的项目|https?://|[<>]", text, re.I)):
-            return Candidate(None, q, "pilot_invalid")
+            return Candidate(None, q, "pilot_content")
+        if set(re.findall(r"[0-9]+", text)) - set(re.findall(r"[0-9]+", q["content"])):
+            return Candidate(None, q, "pilot_new_constraint")
         verdict = model.question(session_id, operation_id, slot["id"], {**context, "candidate": text}, check=True)
-        if (set(verdict) != {"grounded", "same_rubric", "single_focus", "no_hint"}
+        if (not isinstance(verdict, dict) or set(verdict) != {"grounded", "same_rubric", "single_focus", "no_hint"}
                 or not all(value is True for value in verdict.values())):
             return Candidate(None, q, "pilot_rejected")
         return Candidate(text, q, None)

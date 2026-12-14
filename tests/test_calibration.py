@@ -16,6 +16,26 @@ class CalibrationTests(unittest.TestCase):
         cls.cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
         cls.bank = {q.id: q for q in read_seed(SEED).questions if q.status == "verified"}
 
+    def test_project_structure_repairs_preserve_evidence_and_reject_conflicts(self):
+        from app.services.evaluation import complete_model_assessment, validate_evaluation_response
+        from app.services.scoring import AssessmentOutputError
+
+        case = next(c for c in self.cases if c["task_type"] == "project")
+        _, ctx = _fixture(case, self.bank)
+        item = {"value": 2, "reason": "部分覆盖", "evidence_absence_reason": " ",
+                "evidence": [{"exchange_id": "e0", "quote": case["answer"]}]}
+        dims = dict.fromkeys(case["expected"]["score_ranges"], item)
+        dims["uncertainties"] = [{"type": "verification", "message": "需复核"}]
+        fixed = complete_model_assessment(ctx, {"dimensions": dims})
+        self.assertEqual(fixed["uncertainties"], dims["uncertainties"])
+        validate_evaluation_response(ctx, fixed)
+        self.assertEqual(item["evidence_absence_reason"], " ")
+        for value in ({"dimensions": dims, "uncertainties": []},
+                      {"dimensions": {**dims, "uncertainties": "invalid"}},
+                      {"dimensions": {**dims, "validation_evidence": {**item, "evidence": []}}}):
+            with self.assertRaises(AssessmentOutputError):
+                complete_model_assessment(ctx, value)
+
     def test_five_matched_levels_per_topic_with_no_label_in_request(self):
         validate_labels({"core": self.cases, "materials": [], "retrieval": []}, self.bank)
         for task in ("project", "knowledge"):
@@ -35,6 +55,22 @@ class CalibrationTests(unittest.TestCase):
                 self.assertNotIn(case["expected"]["review_rule"], call.kwargs["user_prompt"])
                 self.assertNotIn("score_ranges", call.kwargs["user_prompt"])
 
+    def test_probe_does_not_supply_unseen_answer_clauses(self):
+        from dataclasses import replace
+        from app.services.probing import _validate_proposal
+
+        ctx, _ = _fixture(self.cases[1], self.bank)
+        ctx = replace(ctx, reference_points=("包含无关或重复上下文，应比较证据覆盖和成本",))
+        proposal = {"should_probe": True, "reason": "补充", "purpose": "clarify",
+                    "probe_question": "请结合无关或重复上下文解释？",
+                    "evidence_refs": [{"exchange_id": "e0", "quote": "工作流"}]}
+        with self.assertRaises(ValueError):
+            _validate_proposal(proposal, ctx)
+        with self.assertRaises(ValueError):
+            _validate_proposal({**proposal, "probe_question": "你在 e0 回答中指什么？"}, ctx)
+        known = replace(ctx, asked_questions=("如何判断无关或重复上下文？",))
+        _validate_proposal(proposal, known)
+
     def test_unlocatable_probe_retries_once_without_echoing_bad_quote(self):
         ctx, _ = _fixture(self.cases[1], self.bank)
         gateway = Mock()
@@ -46,4 +82,5 @@ class CalibrationTests(unittest.TestCase):
         self.assertEqual(InterviewModel(gateway, max_output_tokens=1200).propose("s", "o", ctx), good)
         calls = gateway.invoke_json.call_args_list
         self.assertEqual([c.kwargs["attempt_no"] for c in calls], [1, 2])
+        self.assertNotIn("reference_points", calls[0].kwargs["user_prompt"])
         self.assertNotIn("PRIVATE-MARK", calls[1].kwargs["system_prompt"])

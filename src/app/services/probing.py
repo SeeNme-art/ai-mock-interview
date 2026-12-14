@@ -5,6 +5,7 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 import json
+import re
 from pathlib import Path
 import sqlite3
 from typing import Callable
@@ -48,8 +49,18 @@ def _validate_proposal(value: object, context: ProbeContext) -> ProbeProposal:
         key = _compare_text(question)
         if not key or not question.isprintable() or any(key == _compare_text(old) for old in context.asked_questions):
             raise ValueError("追问题面不可用或重复")
-        if any(normalized and normalized in key for normalized in map(_compare_text, context.reference_points)):
-            raise ValueError("追问题面直接复述了参考答案")
+        if any(re.search(r"(?<![a-zA-Z0-9_])" + re.escape(item.id) + r"(?![a-zA-Z0-9_])", question)
+               for item in context.exchanges):
+            raise ValueError("追问题面包含内部编号")
+        visible = [_compare_text(text) for text in (*context.asked_questions, *answers.values())]
+        for point in map(_compare_text, context.reference_points):
+            if point and point in key:
+                raise ValueError("追问题面直接复述了参考答案")
+            # Block copied clauses, while allowing the interviewer to quote the candidate.
+            for i in range(len(point) - 6):
+                phrase = point[i:i + 7]
+                if phrase in key and not any(phrase in known for known in visible):
+                    raise ValueError("追问引入了未讨论的参考答案片段")
     return proposal.model_copy(update={"evidence_refs": evidence})
 
 

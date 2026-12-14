@@ -143,6 +143,19 @@ def _validate_schema(schema: type[ScoringSchema], value: object) -> ScoringSchem
 
 
 def complete_model_assessment(context: EvaluationContext, value: object) -> dict:
+    # Recover only unambiguous serialization mistakes. Validate every value below.
+    if isinstance(value, dict) and isinstance(value.get("dimensions"), dict):
+        dimensions = dict(value["dimensions"])
+        value = {**value, "dimensions": dimensions}
+        if "uncertainties" in dimensions and "uncertainties" not in value:
+            value["uncertainties"] = dimensions.pop("uncertainties")
+        for name, item in dimensions.items():
+            if not isinstance(item, dict):
+                continue
+            reason = item.get("evidence_absence_reason")
+            if (isinstance(reason, str) and not reason.strip()
+                    and isinstance(item.get("evidence"), list) and item["evidence"]):
+                dimensions[name] = {**item, "evidence_absence_reason": None}
     model = _validate_schema(ModelAssessment, value)
     rubric = json.loads(context.rubric_snapshot)
     active = set(rubric["applicable_dimensions"])

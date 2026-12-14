@@ -100,9 +100,10 @@ def _model_result(case, bank, model, session, operation):
     probe_time = round(monotonic() - start, 3)
     decision = proposal.should_probe if proposal is not None else False
     start = monotonic()
+    diagnostic = {}
     try:
         score, score_error = (None, stop) if stop else score_context(
-            evaluation, lambda context: call(model.evaluate, context))
+            evaluation, lambda context: call(model.evaluate, context), diagnostic=diagnostic)
     except SessionError as exc:
         if exc.code not in STOP_CODES:
             raise
@@ -119,7 +120,7 @@ def _model_result(case, bank, model, session, operation):
         "score": {"valid": score is not None,
                   "acceptable": bool(values) and all(low <= values.get(key, -1) <= high
                                                       for key, (low, high) in expected["score_ranges"].items()),
-                  "error": score_error, "elapsed_s": duration,
+                  "error": score_error, "diagnostic": diagnostic, "elapsed_s": duration,
                   "output": score.assessment.model_dump(mode="json") if score else None},
     }
 
