@@ -104,6 +104,18 @@ class TelemetryTests(unittest.TestCase):
             ])
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM trace").fetchone()[0], 0)
 
+    def test_deleted_session_suppresses_late_trace_and_children(self):
+        from app.web.library import _purge_observation
+
+        _purge_observation(self.path / "observe.db", "gone")
+        with patch("app.core.tracing.get_store", return_value=self.store):
+            with start_trace("web.answer", session_id="gone"):
+                with span("decide_follow_up", "chain"):
+                    pass
+        self.assertTrue(self.store.flush())
+        self.assertEqual(self.store.summary()["traces"], 0)
+        self.assertEqual(self.store.summary()["spans"], 0)
+
 
 class ServerTests(unittest.TestCase):
     def test_demo_script_writes_three_synthetic_traces(self) -> None:

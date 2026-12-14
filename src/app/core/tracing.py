@@ -18,14 +18,14 @@ from __future__ import annotations
 
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from typing import Any, Iterator
 
 from app.config import Settings, get_settings
 from app.core.context import session_id_var, span_id_var, trace_id_var
 from app.core.logging_setup import log_event
-from app.core.telemetry import error_code
+from app.core.telemetry import error_code, safe_error
 from app.observability.store import ObserveStore, SpanRecord, TraceRecord
 
 SLOW_SPAN_MS = 1000
@@ -60,7 +60,8 @@ def shutdown_tracing() -> None:
     """进程退出前把队列写空。"""
     global _store
     if _store is not None:
-        _store.flush()
+        if not _store.flush():
+            log_event("observe.flush.timeout", level=30)
         _store.close()
         _store = None
 
@@ -78,7 +79,7 @@ class SpanHandle:
     """一个进行中的 span。允许在 with 体内写 output / tokens。"""
 
     __slots__ = ("id", "name", "type", "parent_id", "trace_id",
-                 "input", "output", "tokens_in", "tokens_out", "started_ms", "t0")
+                 "input", "output", "tokens_in", "tokens_out", "started_ms", "t0", "error")
 
     def __init__(self, name: str, type_: str, parent_id: str | None,
                  trace_id: str, input_: Any) -> None:
@@ -91,6 +92,7 @@ class SpanHandle:
         self.output: Any = None
         self.tokens_in: int | None = None
         self.tokens_out: int | None = None
+        self.error: str | None = None
         self.started_ms = _now_ms()
         self.t0 = time.perf_counter()
 
@@ -98,7 +100,7 @@ class SpanHandle:
 class TraceHandle:
     """一条链路。t0 用 perf_counter 保证时长精确，started_ms 用于跨进程排序。"""
 
-    __slots__ = ("id", "name", "session_id", "started_ms", "t0", "total_tokens")
+    __slots__ = ("id", "name", "session_id", "started_ms", "t0", "total_tokens", "spans", "error")
 
     def __init__(self, name: str, session_id: str | None) -> None:
         self.id = _new_id("t_")
@@ -107,13 +109,28 @@ class TraceHandle:
         self.started_ms = _now_ms()
         self.t0 = time.perf_counter()
         self.total_tokens = 0
+        self.spans: list[SpanRecord] = []
+        self.error: str | None = None
+
+
+def operation_trace(name: str, session_id: str, operation_id: str):
+    """Only the app lifespan enables collection. Inline scoring joins the answer trace."""
+    if _store is None or _current_trace.get() is not None:
+        return nullcontext(_current_trace.get())
+    return start_trace(name, session_id, operation_id=operation_id)
+
+
+def active_span(name: str, kind: str = "chain"):
+    return span(name, kind) if _current_trace.get() else nullcontext()
 
 
 # ---------------- 上下文管理器 ----------------
 @contextmanager
-def start_trace(name: str, session_id: str | None = None) -> Iterator[TraceHandle]:
+def start_trace(name: str, session_id: str | None = None, *, operation_id: str | None = None) -> Iterator[TraceHandle]:
     """开启一条链路。异常时标记 error，但仍然落盘。"""
     handle = TraceHandle(name, session_id or session_id_var.get())
+    if operation_id:
+        handle.id = "t_" + uuid.UUID(hex=operation_id).hex
     token_trace = trace_id_var.set(handle.id)
     token_session = session_id_var.set(handle.session_id)
     token_handle = _current_trace.set(handle)
@@ -127,18 +144,14 @@ def start_trace(name: str, session_id: str | None = None) -> Iterator[TraceHandl
         raise
     finally:
         duration_ms = int((time.perf_counter() - handle.t0) * 1000)
-        get_store().submit_trace(
-            TraceRecord(
-                id=handle.id,
-                name=handle.name,
-                session_id=handle.session_id,
-                status=status,
-                started_ms=handle.started_ms,
-                duration_ms=duration_ms,
-                total_tokens=handle.total_tokens or None,
-                error=error,
-            )
-        )
+        if handle.error and not error:
+            status, error = "error", safe_error(handle.error)
+        record = TraceRecord(handle.id, handle.name, handle.session_id, status, handle.started_ms,
+                             duration_ms, handle.total_tokens or None, error)
+        try:
+            get_store().submit_trace(record, tuple(handle.spans))
+        except Exception:
+            log_event("observe.submit.failed", level=40, error_code="OBSERVE_WRITE_FAILED")
         log_event("trace.end", trace_name=handle.name, duration_ms=duration_ms,
                   status=status, total_tokens=handle.total_tokens)
         _current_trace.reset(token_handle)
@@ -169,23 +182,12 @@ def span(name: str, type_: str, input: Any = None) -> Iterator[SpanHandle]:
         raise
     finally:
         duration_ms = int((time.perf_counter() - handle.t0) * 1000)
-        get_store().submit_span(
-            SpanRecord(
-                id=handle.id,
-                trace_id=handle.trace_id,
-                parent_id=handle.parent_id,
-                name=handle.name,
-                type=handle.type,
-                started_ms=handle.started_ms,
-                duration_ms=duration_ms,
-                status=status,
-                input=None,
-                output=None,
-                error=error,
-            )
-        )
-
+        if handle.error and not error:
+            status, error = "error", safe_error(handle.error)
         parent = _current_trace.get()
+        if parent is not None:
+            parent.spans.append(SpanRecord(handle.id, handle.trace_id, handle.parent_id, handle.name, handle.type,
+                                           handle.started_ms, duration_ms, status, error=error))
         if parent is not None and (handle.tokens_in or handle.tokens_out):
             parent.total_tokens += (handle.tokens_in or 0) + (handle.tokens_out or 0)
 

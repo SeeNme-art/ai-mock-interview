@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Callable
 
 from app.config import Settings
+from app.core.tracing import active_span
 from app.db.business import SessionError
 from app.services.budget import CloudLimits, PriceSnapshot, Usage, invoke_budgeted
 
@@ -133,9 +134,18 @@ class DeepSeekGateway:
                 "model": self._price.model, "messages": messages, "max_tokens": output_limit,
                 "response_format": {"type": "json_object"}, "thinking": {"type": "disabled"}, "stream": False,
             }, ensure_ascii=False).encode("utf-8")
-            status, content = self._transport(body, self._api_key, self._timeout_s)
-            payload = _json_object(content) if status == 200 and len(content) <= MAX_RESPONSE_BYTES else None
-            usage = _read_usage(payload) if payload is not None and payload.get("model") == self._price.model else None
+            with active_span(f"deepseek.{role}.{attempt_no}", "llm") as attempt:
+                status, content = self._transport(body, self._api_key, self._timeout_s)
+                payload = _json_object(content) if status == 200 and len(content) <= MAX_RESPONSE_BYTES else None
+                usage = _read_usage(payload) if payload is not None and payload.get("model") == self._price.model else None
+                if attempt is not None:
+                    if usage is not None:
+                        attempt.tokens_in = usage.input_tokens
+                        attempt.tokens_out = usage.output_tokens
+                    if status != 200:
+                        attempt.error = "MODEL_UNAVAILABLE" if status >= 500 or status in (408, 429) else "MODEL_REQUEST_REJECTED"
+                    elif payload is None:
+                        attempt.error = "OUTPUT_INVALID"
             return (status, payload, usage), usage
 
         status, payload, usage = invoke_budgeted(

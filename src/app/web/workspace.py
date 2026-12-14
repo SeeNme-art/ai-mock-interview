@@ -13,6 +13,7 @@ from typing import Literal
 from app.config import Settings
 from app.core.logging_setup import log_event
 from app.core.telemetry import error_code
+from app.core.tracing import active_span, operation_trace
 from app.db.business import OWNER_ID, SessionError, check_business_schema, find_session
 from app.db.sqlite import canonical_json, connect, sha256
 from app.kb.seed import read_seed
@@ -186,22 +187,38 @@ class Workspace:
         try:
             from app.workflow.interview import resume_interview
 
-            preferences = self.preferences(session_id)
-            source = preferences["source"]
-            evaluator = _example_assessment if source == "example" else _unavailable
-            model = self._cloud_model if preferences["cloud_assistance"] else None
-            handlers = {"model": model} if model is not None else {
-                "proposer": lambda context: _local_follow_up(context, source == "example"), "evaluator": evaluator,
-            }
-            state = resume_interview(self.db, self.bank, session_id, operation_id=operation_id, **handlers)
-            operation = state["operation"]
-            if (operation is not None and operation["operation_id"] == operation_id
-                    and operation["kind"] == "answer" and operation.get("decision") == "score_pending"):
-                score, _ = accept_evaluation(self.db, session_id, operation_id, state["revision"], f"web-score-{operation_id}")
-                self.process(session_id, score)
+            current = self.state(session_id)
+            pending = current["resume"]
+            if not pending or pending["operation_id"] != operation_id:
+                # Preserve the workflow's checks on replays without recording a new run.
+                resume_interview(self.db, self.bank, session_id, operation_id=operation_id)
                 return
-            if state["phase"] == "FINISHED":
-                generate_report(self.db, session_id)
+            kind = pending["kind"]
+            steps = {"start": "question.first", "answer": "decide_follow_up", "evaluate_answer": "evaluate_answer",
+                     "advance": "question.advance", "skip": "question.skip", "finalize": "interview.finalize"}
+            with operation_trace("web." + kind, session_id, operation_id) as trace:
+                source = current["source"]
+                evaluator = _example_assessment if source == "example" else _unavailable
+                model = self._cloud_model if current["cloud_assistance"] else None
+                handlers = {"model": model} if model is not None else {
+                    "proposer": lambda context: _local_follow_up(context, source == "example"), "evaluator": evaluator,
+                }
+                with active_span(steps[kind]) as step:
+                    state = resume_interview(self.db, self.bank, session_id, operation_id=operation_id, **handlers)
+                    operation = state["operation"]
+                    if operation and operation["operation_id"] == operation_id and operation["error_code"] and step:
+                        if model is not None or source == "example":
+                            step.error = operation["error_code"]
+                            trace.error = step.error
+                        elif kind == "evaluate_answer":
+                            step.name = "review.unscored"
+                if (operation is not None and operation["operation_id"] == operation_id
+                        and operation["kind"] == "answer" and operation.get("decision") == "score_pending"):
+                    score, _ = accept_evaluation(self.db, session_id, operation_id, state["revision"], f"web-score-{operation_id}")
+                    self.process(session_id, score)
+                    return
+                if state["phase"] == "FINISHED":
+                    generate_report(self.db, session_id)
         except Exception as exc:
             try:
                 status = "failed" if self._fail_queued_operation(session_id, operation_id) else "unchanged"

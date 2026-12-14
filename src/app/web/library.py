@@ -199,6 +199,9 @@ def _purge_observation(path: Path, session_id: str) -> None:
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trace'").fetchone():
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='deleted_trace_session'").fetchone():
+                db.execute("INSERT OR REPLACE INTO deleted_trace_session VALUES (?,?)",
+                           (sha256(session_id), int(datetime.now(UTC).timestamp() * 1000)))
             db.execute("DELETE FROM span WHERE trace_id IN (SELECT id FROM trace WHERE session_id=?)", (session_id,))
             db.execute("DELETE FROM trace WHERE session_id=?", (session_id,))
 

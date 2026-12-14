@@ -8,6 +8,9 @@ from typing import Any
 ERROR_CODES = frozenset({
     "TIMEOUT", "VALUE_ERROR", "RUNTIME_ERROR", "CANCELLED", "UNEXPECTED_ERROR",
     "OBSERVE_WRITE_FAILED", "LEGACY_ERROR_REDACTED",
+    "MODEL_UNAVAILABLE", "MODEL_REQUEST_REJECTED", "OUTPUT_INVALID", "CALL_ALREADY_RECORDED",
+    "BUDGET_EXHAUSTED", "TURN_BUDGET_EXHAUSTED", "INPUT_TOO_LARGE", "USAGE_OVER_PLAN",
+    "BUDGET_NOT_CONFIGURED", "CLOUD_BUDGET_MISMATCH",
 })
 _NUMBER_FIELDS = frozenset({"turn", "chars", "duration_ms", "total_tokens", "tokens_in", "tokens_out"})
 _LABEL_FIELDS = frozenset({"env", "python", "version", "mode", "status", "span", "span_type", "trace_name"})

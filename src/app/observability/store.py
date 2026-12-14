@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import logging
+from hashlib import sha256
 import queue
 import sqlite3
 import threading
@@ -50,6 +51,10 @@ CREATE TABLE IF NOT EXISTS span (
 );
 CREATE INDEX IF NOT EXISTS idx_span_trace ON span(trace_id);
 CREATE INDEX IF NOT EXISTS idx_trace_started ON trace(started_ms DESC);
+CREATE TABLE IF NOT EXISTS deleted_trace_session (
+  digest TEXT PRIMARY KEY,
+  deleted_ms INTEGER NOT NULL
+);
 """
 
 
@@ -105,7 +110,7 @@ class ObserveStore:
         self._flush_size = flush_size
         self._interval = flush_interval_ms / 1000.0
 
-        self._queue: queue.Queue[Any] = queue.Queue()
+        self._queue: queue.Queue[Any] = queue.Queue(maxsize=1024)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -125,11 +130,18 @@ class ObserveStore:
         return conn
 
     # ---------------- 写入 ----------------
-    def submit_trace(self, rec: TraceRecord) -> None:
-        self._queue.put(("trace", replace(rec, error=safe_error(rec.error))))
+    def _enqueue(self, item: tuple) -> None:
+        try:
+            self._queue.put_nowait(item)
+        except queue.Full:
+            logger.warning("observe.queue.full", extra={"event": "observe.queue.full"})
+
+    def submit_trace(self, rec: TraceRecord, spans: tuple[SpanRecord, ...] = ()) -> None:
+        # One queue entry and one transaction for a completed interaction.
+        self._enqueue(("bundle", (replace(rec, error=safe_error(rec.error)), spans)))
 
     def submit_span(self, rec: SpanRecord) -> None:
-        self._queue.put(("span", replace(rec, input=None, output=None, extra={}, error=safe_error(rec.error))))
+        self._enqueue(("span", replace(rec, input=None, output=None, extra={}, error=safe_error(rec.error))))
 
     def _start_worker(self) -> None:
         self._thread = threading.Thread(target=self._run, name="observe-writer", daemon=True)
@@ -171,6 +183,17 @@ class ObserveStore:
         traces = [r for kind, r in batch if kind == "trace"]
         spans = [r for kind, r in batch if kind == "span"]
         try:
+            conn.execute("BEGIN IMMEDIATE")
+            for kind, entry in batch:
+                if kind != "bundle":
+                    continue
+                trace, children = entry
+                if trace.session_id:
+                    digest = sha256(trace.session_id.encode()).hexdigest()
+                    if conn.execute("SELECT 1 FROM deleted_trace_session WHERE digest=?", (digest,)).fetchone():
+                        continue
+                traces.append(trace)
+                spans.extend(children)
             if traces:
                 conn.executemany(
                     "INSERT OR REPLACE INTO trace"
@@ -200,7 +223,7 @@ class ObserveStore:
             logger.error("observe.write.failed", extra={"event": "observe.write.failed",
                          "fields": {"error_code": "OBSERVE_WRITE_FAILED"}})
 
-    def flush(self, timeout: float = 5.0) -> None:
+    def flush(self, timeout: float = 5.0) -> bool:
         """等待队列写空。测试与进程退出前调用。"""
         done = threading.Event()
 
@@ -209,21 +232,28 @@ class ObserveStore:
             done.set()
 
         threading.Thread(target=_wait, daemon=True).start()
-        done.wait(timeout)
+        return done.wait(timeout)
 
     def close(self) -> None:
         """停止写线程（会把剩余条目写完）。"""
-        self._queue.put(None)
+        try:
+            self._queue.put(None, timeout=1)
+        except queue.Full:
+            logger.error("observe.close.timeout", extra={"event": "observe.close.timeout"})
+            return
         if self._thread is not None:
             self._thread.join(timeout=3.0)
 
     # ---------------- 读取 ----------------
-    def list_traces(self, limit: int = 50, status: str | None = None) -> list[dict[str, Any]]:
-        sql = "SELECT * FROM trace"
+    def list_traces(self, limit: int = 50, status: str | None = None, session_id: str | None = None) -> list[dict[str, Any]]:
+        sql = "SELECT * FROM trace WHERE 1=1"
         args: list[Any] = []
         if status:
-            sql += " WHERE status = ?"
+            sql += " AND status = ?"
             args.append(status)
+        if session_id:
+            sql += " AND session_id = ?"
+            args.append(session_id)
         sql += " ORDER BY started_ms DESC LIMIT ?"
         args.append(limit)
         with closing(self._connect()) as conn:

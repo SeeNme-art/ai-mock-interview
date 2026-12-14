@@ -214,6 +214,8 @@ class WebInterviewTests(unittest.TestCase):
             self.assertNotIn("retrieval", plan("disable-vector", False))
 
     def test_cloud_mode_is_explicit_and_uses_validated_feedback(self):
+        from app.core.tracing import init_tracing, shutdown_tracing
+
         contexts = []
         scoring_prompts = {}
 
@@ -249,10 +251,13 @@ class WebInterviewTests(unittest.TestCase):
             return 200, json.dumps(payload).encode()
 
         self.settings = self.settings.model_copy(update={"deepseek_api_key": "fake-credential", "llm_web_enabled": True,
+                                                         "observe_ui": True,
                                                          "llm_web_total_nanos": 50_000_000,
                                                          "llm_web_session_nanos": 20_000_000, "llm_web_turn_nanos": 5_000_000})
         with patch("app.web.workspace.DeepSeekGateway", partial(DeepSeekGateway, transport=transport)):
             self.client = self.new_client()
+        store = init_tracing(self.settings)
+        self.addCleanup(shutdown_tracing)
         self.assertIn("我同意本场使用 DeepSeek", self.client.get("/new").text)
         example = self.request("POST", "/drafts/preview", key="preview-example", body={"source": "example"})
         self.request("POST", "/sessions", key="refuse-example", status=503, body={
@@ -279,6 +284,18 @@ class WebInterviewTests(unittest.TestCase):
         state = self.request("GET", base + "/state")
         self.assertEqual(state["progress"]["scored"], 1)
         self.assertEqual(len(contexts), 4)
+        self.assertTrue(store.flush())
+        traces = self.request("GET", "/observe/traces?session_id=" + new["session_id"])["items"]
+        answers = [row for row in traces if row["name"] == "web.answer"]
+        self.assertEqual(len(answers), 2)
+        self.assertEqual(sum(row["total_tokens"] for row in answers), 800)
+        detail = self.request("GET", "/observe/traces/t_" + receipt["operation_id"])
+        steps = {s["name"]: s for s in detail["spans"]}
+        self.assertEqual(steps["deepseek.probe.1"]["parent_id"], steps["decide_follow_up"]["id"])
+        for attempt in (1, 2):
+            self.assertEqual(steps[f"deepseek.evaluate.{attempt}"]["parent_id"], steps["evaluate_answer"]["id"])
+        self.assertNotIn(answer, str(detail))
+        self.assertEqual(self.request("GET", "/observe/traces?session_id=other")["items"], [])
         prompts = scoring_prompts["记录命中的题目和修订号"]
         self.assertEqual(len(prompts), 2)
         self.assertIn("dimensions.correctness", prompts[1])
@@ -321,6 +338,12 @@ class WebInterviewTests(unittest.TestCase):
         self.assertIn("本场启用了实验性 DeepSeek 点评", markdown)
         self.assertIn("dimensions.correctness.evidence", markdown)
         self.assertNotIn("REJECTED_PRIVATE_MARKER", markdown)
+        self.assertTrue(store.flush())
+        self.assertTrue(store.list_traces(status="error", session_id=new["session_id"]))
+        with closing(connect(self.settings.observe_db, readonly=True)) as db:
+            dumped = "\n".join(db.iterdump())
+            for marker in ("RAW_PRIVATE_MARKER", "REJECTED_PRIVATE_MARKER", "fake-credential", "合成供应商拒绝", answer):
+                self.assertNotIn(marker, dumped)
         clone = self.request("POST", base + "/clone", key="clone", status=201)
         self.assertFalse(self.request("GET", f"/sessions/{clone['session_id']}/state")["cloud_assistance"])
 

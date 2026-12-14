@@ -100,10 +100,11 @@ def _page(title: str, body: str, status_code: int = 200) -> HTMLResponse:
 def page_list(
     status: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=500),
+    session_id: str = "",
 ) -> HTMLResponse:
     """链路列表。"""
     store = get_store()
-    traces = store.list_traces(limit=limit, status=status)
+    traces = store.list_traces(limit=limit, status=status, session_id=session_id)
     summary = store.summary()
 
     if traces:
@@ -122,13 +123,13 @@ def page_list(
     else:
         rows = (
             "<tr><td colspan='6' class='muted' style='text-align:center;padding:28px'>"
-            "还没有链路数据，先跑一次 "
+            "暂无匹配链路。可提交面试回答或运行 "
             "<span class='mono'>python scripts/demo_trace.py</span></td></tr>"
         )
 
     body = (
         "<h1>链路列表</h1>"
-        "<p class='sub'>每一条 trace 对应一场面试中的一轮交互，点进去看 span 树与瀑布图。</p>"
+        "<p class='sub'>按会话查看已完成的工作台操作。下方统计覆盖全库。</p>"
         "<div class='stats'>"
         f"<div class='stat'><div class='v'>{summary['traces']}</div><div class='k'>链路数</div></div>"
         f"<div class='stat'><div class='v'>{summary['spans']}</div><div class='k'>span 数</div></div>"
@@ -136,6 +137,8 @@ def page_list(
         f"<div class='stat'><div class='v'>{summary['failed_spans']}</div><div class='k'>失败 span</div></div>"
         "</div>"
         "<form method='get' style='margin-bottom:12px;display:flex;gap:10px;align-items:center'>"
+        f"<input name='session_id' aria-label='会话编号' placeholder='按会话编号筛选' value='{html.escape(session_id)}'>"
+        "<button type='submit'>筛选</button> "
         "<select name='status' onchange='this.form.submit()'>"
         f"<option value='' {'selected' if not status else ''}>全部状态</option>"
         f"<option value='ok' {'selected' if status == 'ok' else ''}>ok</option>"
@@ -227,12 +230,13 @@ def page_detail(trace_id: str) -> HTMLResponse:
 
 
 @router.get("/api/v1/observe/traces")
-def api_traces(limit: int = Query(default=50, ge=1, le=500), status: str | None = None) -> dict[str, Any]:
+def api_traces(limit: int = Query(default=50, ge=1, le=500), status: str | None = None,
+               session_id: str = "") -> dict[str, Any]:
     """列表 JSON，供脚本与后续前端使用。"""
     store = get_store()
     return {
         "ok": True,
-        "data": {"items": store.list_traces(limit=limit, status=status),
+        "data": {"items": store.list_traces(limit=limit, status=status, session_id=session_id),
                  "summary": store.summary()},
         "error": None,
     }
