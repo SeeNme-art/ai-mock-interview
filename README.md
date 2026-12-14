@@ -100,6 +100,14 @@ $env:OBSERVE_STORE_IO = "false"
 
 本地题库的模型下载、索引重建、查询和检索测试见[检索复现步骤](docs/项目设计/记录/阶段审阅-M1向量检索.md#怎样复现)。
 
+### 题库筛选与扩充
+
+在仓库根目录用项目 Python 执行 `scripts/curate_bank.py audit`。输出按题号提示复核风险。默认以 180 天作为复核提醒，可在 `kb/curation.py` 调整。缺版本不会自动淘汰旧题。
+
+1. 仅选可使用的公开技术资料。运行 `scripts/curate_bank.py extract 资料.pdf data/index/leads.json`，提取文本页里以问号结束的片段，保留页码与文件指纹。私人简历、岗位材料不进此流程。隐私过滤只覆盖常见格式，仍需检查。扫描件、跨行或没有问号的内容需人工整理。
+2. 对照官方文档或论文确认版本和答案。用现有种子的单题格式填写本地审核 JSON 的 `draft`（status 为 draft，分配新题号和向量编号）。`sources` 仅填新增来源，标明 source_version 和 checked_at。另填 reviewer、rationale（保留原资料指纹及页码）、source_checked、rubric_checked、privacy_checked，后三个是独立的布尔确认。
+3. 运行 `scripts/curate_bank.py promote 审核.json data/index/new-bank.json`。撤题用 `scripts/curate_bank.py retire 题号 data/index/new-bank.json`。输出文件必须不存在。检查差异后再更新种子并重建索引。审核原件保留在本地。脚本检查重复、日期、版本、矛盾要点和必填字段，技术结论由审核人核实。
+
 首版题库包含 Agent、RAG 和后端各 10 题。启动后的首次规划会同步内置题库。扩库后如使用向量排序，需要重建本地索引。知识专项选择 8 题时至少选择两个方向。
 
 普通和实验工作台都从各自的 `DATA_DIR` 读取题库及索引。默认目录是仓库的 `data`。模型已准备好时，先停止使用目标目录的工作台，使用装有 `requirements-embed.txt` 的 Python 执行以下两条命令。自定义过 `DATA_DIR` 的实例请将第一行改成该实例的实际路径。

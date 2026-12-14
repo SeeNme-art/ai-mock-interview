@@ -37,7 +37,7 @@ def document_too_large() -> DocumentError:
     return DocumentError("DOCUMENT_TOO_LARGE", "文件最大 5 MiB，请缩小文件或粘贴文本。")
 
 
-def _pdf(content: bytes) -> str:
+def _pdf(content: bytes, pages: list[tuple[int, str]] | None) -> str:
     if not content.startswith(b"%PDF-"):
         raise DocumentError("DOCUMENT_INVALID", "文件不是有效的 PDF，请核对格式或粘贴文本。")
     reader = PdfReader(BytesIO(content), strict=True)
@@ -47,7 +47,7 @@ def _pdf(content: bytes) -> str:
         raise DocumentError("DOCUMENT_LIMIT", f"PDF 最多 {MAX_PDF_PAGES} 页，请拆分后上传。")
     texts = []
     chars = 0
-    for page in reader.pages:
+    for number, page in enumerate(reader.pages, 1):
         stream = page.get_contents()
         if stream is not None and len(stream.get_data()) > MAX_PDF_STREAM_BYTES:
             raise DocumentError("DOCUMENT_LIMIT", "PDF 单页内容过大，请导出较简单的文档或粘贴文本。")
@@ -58,6 +58,8 @@ def _pdf(content: bytes) -> str:
         if chars > TEXT_LIMIT:
             raise DocumentError("DOCUMENT_LIMIT", f"提取文本最多 {TEXT_LIMIT} 字符，请分段上传。")
         texts.append(part)
+        if pages is not None:
+            pages.append((number, preview_text(part)))
     return "\n".join(texts)
 
 
@@ -87,7 +89,17 @@ def _docx(content: bytes) -> str:
     raise DocumentError("DOCUMENT_INVALID", "缺少 DOCX 正文，请检查文件或粘贴文本。")
 
 
+def extract_pdf_pages(content: bytes) -> list[tuple[int, str]]:
+    pages = []
+    _extract(content, "pdf", pages)
+    return pages
+
+
 def extract_document(content: bytes, document_format: DocumentFormat) -> str:
+    return _extract(content, document_format, None)
+
+
+def _extract(content: bytes, document_format: DocumentFormat, pages: list[tuple[int, str]] | None) -> str:
     if len(content) > MAX_DOCUMENT_BYTES:
         raise document_too_large()
     try:
@@ -104,7 +116,7 @@ def extract_document(content: bytes, document_format: DocumentFormat) -> str:
                 xform_maximum_invocations_per_extraction=100,
                 jbig2dec_binary=None,
             ):
-                raw = _pdf(content)
+                raw = _pdf(content, pages)
         else:
             raw = _docx(content)
     except DocumentError:
