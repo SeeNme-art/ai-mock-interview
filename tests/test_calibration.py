@@ -71,6 +71,23 @@ class CalibrationTests(unittest.TestCase):
         known = replace(ctx, asked_questions=("如何判断无关或重复上下文？",))
         _validate_proposal(proposal, known)
 
+    def test_compare_live_rejects_changed_labels_and_reports_each_regression(self):
+        from compare_live import compare
+
+        passed = {"valid": True, "acceptable": True}
+        missed = {"valid": True, "acceptable": False}
+        a = {"id": "a", "probe": passed, "score": missed}
+        b = {"id": "b", "probe": missed, "score": passed}
+        fp = dict.fromkeys(("live", "labels", "price", "limits", "gate_version", "seed_sha256", "gates_sha256"), 1)
+        before = {"split": "debug", "cases": [a, b], "stop": None, "fingerprint": fp}
+        after = {**before, "cases": [dict(b, score=missed), dict(a, score=passed)]}
+        diff = compare(before, after)["changes"]["score_acceptable"]
+        self.assertEqual(diff["regressed"], ["b"])
+        self.assertEqual(diff["improved"], ["a"])
+        for changed in ({"cases": [a, a]}, {"stop": "budget"}, {"fingerprint": {**fp, "labels": 2}}):
+            with self.assertRaises(ValueError):
+                compare(before, {**after, **changed})
+
     def test_unlocatable_probe_retries_once_without_echoing_bad_quote(self):
         ctx, _ = _fixture(self.cases[1], self.bank)
         gateway = Mock()
