@@ -47,7 +47,7 @@ class CalibrationTests(unittest.TestCase):
                              [[False], [True], [True], [False], [False]])
         for case in self.cases:
             gateway = Mock()
-            gateway.invoke_json.return_value = {"should_probe": False, "reason": "测试"}
+            gateway.invoke_json.return_value = {"answer_state": "complete", "should_probe": False, "reason": "测试"}
             result = _model_result(case, self.bank, InterviewModel(gateway, max_output_tokens=1200), "s", "o")
             self.assertFalse(result["score"]["valid"])
             self.assertIsNone(result["score"]["output"])
@@ -88,10 +88,92 @@ class CalibrationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare(before, {**after, **changed})
 
+    def test_cloud_state_must_support_follow_up(self):
+        from app.db.business import SessionError
+
+        ctx, _ = _fixture(self.cases[1], self.bank)
+        gateway = Mock()
+        model = InterviewModel(gateway, max_output_tokens=1200, retries=0)
+        question = {"should_probe": True, "purpose": "clarify", "reason": "补充",
+                    "probe_question": "另一方如何选择下一步？",
+                    "evidence_refs": [{"exchange_id": "e0", "quote": "工作流"}]}
+        for state in ("complete", "off_topic", "exhausted", "unknown", None):
+            gateway.invoke_json.return_value = {**question, "answer_state": state}
+            with self.assertRaises(SessionError) as error:
+                model.propose("s", "o", ctx)
+            self.assertEqual(error.exception.code, "OUTPUT_INVALID")
+        gateway.invoke_json.return_value = {"answer_state": "off_topic", "should_probe": False, "reason": "无关"}
+        self.assertFalse(model.propose("s", "o", ctx)["should_probe"])
+
+    def test_rewording_and_preamble_do_not_create_a_new_follow_up(self):
+        from app.services.probing import _repeated_question
+
+        old = ("你人工核对了哪些数据来确认没丢任务？",)
+        self.assertTrue(_repeated_question("你说“只做过一次人工检查”，你人工核对了哪些数据来确认没丢任务？", old))
+        self.assertTrue(_repeated_question("你人工核对了哪些具体数据来确认没丢任务？", old))
+        self.assertFalse(_repeated_question("你人工发现丢失后，怎样避免再次丢失任务？", old))
+        self.assertFalse(_repeated_question("你会怎么验证重试上限设为 5 时的结果？",
+                                            ("你会怎么验证重试上限设为 2 时的结果？",)))
+
+    def test_new_cases_are_frozen_balanced_and_labels_are_private(self):
+        from evaluate_live import STRATEGY_SET, frozen_cases
+        from collections import Counter
+
+        cases = frozen_cases(STRATEGY_SET)
+        validate_labels({"core": cases, "materials": [], "retrieval": []}, self.bank)
+        old = {c["answer"] for c in frozen_cases()}
+        self.assertEqual(Counter(c["split"] for c in cases), {"debug": 10, "holdout": 10})
+        self.assertFalse(old.intersection(c["answer"] for c in cases))
+        self.assertEqual(sum(bool(c["prior_exchanges"]) for c in cases), 6)
+        for case in cases:
+            ctx, _ = _fixture(case, self.bank)
+            self.assertEqual(ctx.objective, ctx.exchanges[0].question)
+            gateway = Mock()
+            gateway.invoke_json.return_value = {"answer_state": "complete", "should_probe": False, "reason": "测试"}
+            _model_result(case, self.bank, InterviewModel(gateway, max_output_tokens=1200, retries=0), "s", "o")
+            for call in gateway.invoke_json.call_args_list:
+                prompt = call.kwargs["user_prompt"]
+                self.assertNotIn(case["expected"]["review_rule"], prompt)
+                self.assertNotIn("score_ranges", prompt)
+                self.assertNotIn('"level"', prompt)
+
+    def test_repeated_answer_does_not_support_second_probe(self):
+        from dataclasses import replace
+        from app.services.probing import _validate_proposal
+
+        ctx, _ = _fixture(self.cases[1], self.bank)
+        current = replace(ctx.exchanges[0], id="e1", round_no=1, question="另一方如何选工具？")
+        ctx = replace(ctx, exchanges=(*ctx.exchanges, current))
+        proposal = {"answer_state": "partial", "should_probe": True, "purpose": "deepen",
+                    "reason": "继续", "probe_question": "还可以说一下具体限制吗？",
+                    "evidence_refs": [{"exchange_id": "e1", "quote": current.answer}]}
+        with self.assertRaisesRegex(ValueError, "没有新线索"):
+            _validate_proposal(proposal, ctx)
+
+    def test_zero_still_requires_grounding_and_task_anchors_are_separate(self):
+        from app.services.evaluation import complete_model_assessment, validate_evaluation_response
+        from app.services.scoring import AssessmentOutputError
+
+        for task in ("project", "knowledge"):
+            case = next(c for c in self.cases if c["task_type"] == task and c["level"] == "irrelevant")
+            _, ctx = _fixture(case, self.bank)
+            gateway = Mock()
+            item = {"value": 0, "reason": "没有回应问题", "evidence": []}
+            output = {"dimensions": dict.fromkeys(case["expected"]["score_ranges"], item)}
+            gateway.invoke_json.return_value = output
+            model = InterviewModel(gateway, max_output_tokens=1200, retries=0)
+            with self.assertRaises(AssessmentOutputError):
+                model.evaluate("s", "o", ctx)
+            prompt = gateway.invoke_json.call_args.kwargs["system_prompt"]
+            self.assertEqual("implementation_ownership" in prompt, task == "project")
+            item["evidence"] = [{"exchange_id": "e0", "quote": case["answer"]}]
+            score = validate_evaluation_response(ctx, complete_model_assessment(ctx, output))
+            self.assertTrue(all(v == 0 for _, v in score.dimension_values))
+
     def test_unlocatable_probe_retries_once_without_echoing_bad_quote(self):
         ctx, _ = _fixture(self.cases[1], self.bank)
         gateway = Mock()
-        bad = {"should_probe": True, "reason": "补充", "purpose": "clarify",
+        bad = {"answer_state": "partial", "should_probe": True, "reason": "补充", "purpose": "clarify",
                "probe_question": "另一方如何选择下一步？",
                "evidence_refs": [{"exchange_id": "e0", "quote": "PRIVATE-MARK"}]}
         good = {**bad, "evidence_refs": [{"exchange_id": "e0", "quote": "工作流"}]}

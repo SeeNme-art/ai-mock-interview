@@ -357,12 +357,12 @@ class WebInterviewTests(unittest.TestCase):
                 if exchanges[-1]["answer"] == "合成引用校验" and len(prompts) <= 2:
                     ref["quote"] = "REJECTED_PRIVATE_MARKER"
             elif exchanges[-1]["answer"] == "合成引用校验":
-                result = {"should_probe": False, "reason": "直接进入评分"}
+                result = {"answer_state": "complete", "should_probe": False, "reason": "直接进入评分"}
             elif len(exchanges) == 1:
-                result = {"should_probe": True, "purpose": "deepen", "reason": "核对具体步骤",
+                result = {"answer_state": "partial", "should_probe": True, "purpose": "deepen", "reason": "核对具体步骤",
                           "evidence_refs": [ref], "probe_question": "你会记录哪两项检查结果？"}
             else:
-                result = {"should_probe": False, "reason": "已给出检查步骤"}
+                result = {"answer_state": "complete", "should_probe": False, "reason": "已给出检查步骤"}
             payload = {"model": request["model"], "usage": {"prompt_tokens": 180, "completion_tokens": 20, "total_tokens": 200},
                        "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps(result)}}]}
             return 200, json.dumps(payload).encode()

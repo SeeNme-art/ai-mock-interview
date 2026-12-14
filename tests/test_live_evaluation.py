@@ -18,7 +18,7 @@ class LiveEvaluationTests(unittest.TestCase):
         def transport(body, _key, _timeout):
             request = json.loads(body)
             calls.append(request["max_tokens"])
-            result = {"should_probe": False, "reason": "合成测试"}
+            result = {"answer_state": "complete", "should_probe": False, "reason": "合成测试"}
             data = {"model": request["model"], "usage": {"prompt_tokens": 200, "completion_tokens": 15, "total_tokens": 215},
                     "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps(result)}}]}
             return 200, json.dumps(data).encode()
@@ -41,7 +41,7 @@ class LiveEvaluationTests(unittest.TestCase):
             data = {"model": json.loads(body)["model"],
                     "usage": {"prompt_tokens": 100, "completion_tokens": 15, "total_tokens": 115},
                     "choices": [{"finish_reason": "stop", "message": {"role": "assistant",
-                                 "content": '{"should_probe":false,"reason":"测试"}'}}]}
+                                 "content": '{"answer_state":"complete","should_probe":false,"reason":"测试"}'}}]}
             return 200, json.dumps(data).encode()
 
         with TemporaryDirectory() as temporary:

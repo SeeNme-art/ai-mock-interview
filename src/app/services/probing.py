@@ -4,6 +4,7 @@ from __future__ import annotations
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from difflib import SequenceMatcher
 import json
 import re
 from pathlib import Path
@@ -38,6 +39,27 @@ def _compare_text(value: str) -> str:
     return "".join(char for char in normalize("NFKC", value).casefold() if char.isalnum())
 
 
+def _question_core(question: str) -> str:
+    # A quoted preamble is not a new question. Keep quotes inside the actual question.
+    body = re.sub(r'^(?:你|按你|根据你)[^？?。]{0,24}?[“「"]([^”」"]+)[”」"][，,：:\s]*', "", question)
+    return _compare_text(body or question)
+
+
+def _repeated_question(question: str, asked: tuple[str, ...]) -> bool:
+    key = _compare_text(question)
+    core = _question_core(question)
+    for old in asked:
+        previous = _question_core(old)
+        if key == _compare_text(old) or (core and core == previous):
+            return True
+        # Restrict fuzzy matching to long, almost identical prompts. A change in
+        # an identifier or numeric boundary may be the entire point of a probe.
+        if min(len(core), len(previous)) >= 14 and re.findall(r"[a-z0-9]+", core) == re.findall(r"[a-z0-9]+", previous):
+            if SequenceMatcher(None, core, previous, autojunk=False).ratio() >= 0.88:
+                return True
+    return False
+
+
 def _validate_proposal(value: object, context: ProbeContext) -> ProbeProposal:
     proposal = ProbeProposal.model_validate(value)
     answers = {exchange.id: exchange.answer for exchange in context.exchanges if exchange.answer is not None}
@@ -45,9 +67,13 @@ def _validate_proposal(value: object, context: ProbeContext) -> ProbeProposal:
     if proposal.should_probe:
         if not any(ref.exchange_id == context.exchanges[-1].id for ref in evidence):
             raise ValueError("追问必须引用当前轮的已提交答案")
+        latest = context.exchanges[-1]
+        if latest.round_no and any(_compare_text(latest.answer) == _compare_text(old.answer)
+                                   for old in context.exchanges[:-1] if old.answer):
+            raise ValueError("重复提交的回答没有新线索")
         question = proposal.probe_question
         key = _compare_text(question)
-        if not key or not question.isprintable() or any(key == _compare_text(old) for old in context.asked_questions):
+        if not key or not question.isprintable() or _repeated_question(question, context.asked_questions):
             raise ValueError("追问题面不可用或重复")
         if any(re.search(r"(?<![a-zA-Z0-9_])" + re.escape(item.id) + r"(?![a-zA-Z0-9_])", question)
                for item in context.exchanges):

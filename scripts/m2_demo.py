@@ -53,7 +53,8 @@ def _fixture_transport(case: str):
             should_probe = last["round_no"] < 2 and context["asked_questions"] == [
                 item["question"] for item in context["exchanges"]
             ]
-            result = {"should_probe": should_probe, "reason": "固定决定用于验证轮次"}
+            result = {"should_probe": should_probe, "answer_state": "partial" if should_probe else "complete",
+                      "reason": "固定决定用于验证轮次"}
             if should_probe:
                 prompts = ("在这项检查中，你具体记录了哪些输入？", "如果对照出现相反结果，你会怎样定位原因？")
                 result.update(purpose="deepen", probe_question=prompts[last["round_no"]], evidence_refs=evidence)
@@ -82,10 +83,10 @@ def run_case(case: str, folder: Path) -> dict:
     run_first_question(db, bank, session_id, start)
     for number in range(1, plan["question_count"] + 1):
         state = read_state(db, session_id)
-        for round_no in range(3):
+        for round_no, answer in enumerate((ANSWER, "我记录查询、候选和标签。", "回放相同输入定位首个差异。")):
             turn = state["current"]
             receipt = accept_answer(db, session_id, turn["turn_id"], turn["exchange_id"], state["revision"],
-                                    f"answer-{number}-{round_no}", ANSWER)
+                                    f"answer-{number}-{round_no}", answer)
             state = resume_interview(db, bank, session_id, operation_id=receipt["operation_id"], model=model)
             if state["operation"]["decision"] == "score_pending":
                 break

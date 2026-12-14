@@ -53,9 +53,10 @@ def _fixture(case: dict, bank: dict) -> tuple[ProbeContext, EvaluationContext]:
         "acceptable_alternatives": question.acceptable_alternatives if question else [],
         "common_errors": question.common_errors if question else [],
     }
-    probe = ProbeContext(case["id"], case["question"], exchanges, tuple(pair["question"] for pair in prior), tuple(points))
+    objective = case.get("objective", case["question"])
+    probe = ProbeContext(case["id"], objective, exchanges, tuple(pair["question"] for pair in prior), tuple(points))
     evaluate = EvaluationContext(case["id"], case["id"], case["task_type"], exchanges,
-                                 canonical_json({"objective": case["question"], "confirmed_material": case["material"]}),
+                                 canonical_json({"objective": objective, "confirmed_material": case["material"]}),
                                  canonical_json(assessment), canonical_json([{"id": ref} for ref in refs]))
     return probe, evaluate
 
@@ -137,9 +138,12 @@ NEW_SETS = {
 }
 
 
-def frozen_cases() -> list[dict]:
+STRATEGY_SET = {"strategy": "1a6abddd5bd077bec7c90b79cb9ce2e4583f5b68f89d6ccaf15966271e029b82"}
+
+
+def frozen_cases(sets=NEW_SETS) -> list[dict]:
     cases = []
-    for name, digest in NEW_SETS.items():
+    for name, digest in sets.items():
         raw = (DATASET.parent / f"{name}.json").read_text(encoding="utf-8")
         if sha256(raw.encode()).hexdigest() != digest:
             raise ValueError("独立试测样本指纹不符")
@@ -147,15 +151,17 @@ def frozen_cases() -> list[dict]:
     return cases
 
 
-def run(split: str, directory: Path, settings: Settings, *, transport=None, independent=False) -> dict:
+def run(split: str, directory: Path, settings: Settings, *, transport=None, independent=False, strategy=False) -> dict:
     if split not in {"debug", "holdout"}:
         raise ValueError("试测分组无效")
     gates = json.loads(GATES.read_text(encoding="utf-8"))
     limits = gates["trial"]
     samples, labels = load_samples(DATASET)
-    if independent:
-        samples["core"] = frozen_cases()
-        labels["core"] = NEW_SETS
+    if independent and strategy:
+        raise ValueError("一次仅允许一个冻结集")
+    if independent or strategy:
+        labels["core"] = STRATEGY_SET if strategy else NEW_SETS
+        samples["core"] = frozen_cases(labels["core"])
     seed = read_seed(SEED)
     bank = {question.id: question for question in seed.questions if question.status == "verified"}
     validate_labels(samples, bank)
@@ -219,13 +225,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("split", choices=("debug", "holdout"))
     parser.add_argument("--run-dir", type=Path, default=DEFAULT_RUN)
-    parser.add_argument("--independent", action="store_true", help="use the new matched and held-out sets")
+    sets = parser.add_mutually_exclusive_group()
+    sets.add_argument("--strategy", action="store_true", help="use the frozen follow-up and ownership cases")
+    sets.add_argument("--independent", action="store_true", help="use the new matched and held-out sets")
     parser.add_argument("--approved", action="store_true", help="explicitly allow the budgeted synthetic calls")
     args = parser.parse_args()
     if not args.approved:
         parser.error("真实试测需要 --approved")
     try:
-        result = run(args.split, args.run_dir, Settings(), independent=args.independent)
+        result = run(args.split, args.run_dir, Settings(), independent=args.independent, strategy=args.strategy)
     except (ValueError, OSError) as exc:
         print(f"试测停止：{getattr(exc, 'code', type(exc).__name__)}", file=sys.stderr)
         return 1

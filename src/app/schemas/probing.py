@@ -13,6 +13,8 @@ ProbeText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 
 class ProbeProposal(ScoringInput):
     should_probe: bool
+    # Offline proposals and stored v7 results predate the cloud classifier.
+    answer_state: Literal["off_topic", "exhausted", "complete", "partial", "contradiction"] | None = None
     purpose: ProbePurpose | None = None
     reason: ProbeText
     evidence_refs: list[EvidenceRef] = Field(default_factory=list, max_length=8)
@@ -21,6 +23,8 @@ class ProbeProposal(ScoringInput):
     @model_validator(mode="after")
     def match_decision(self) -> Self:
         if self.should_probe:
+            if self.answer_state in {"off_topic", "exhausted", "complete"}:
+                raise ValueError("收尾状态不得继续追问")
             if self.purpose is None or self.probe_question is None or not self.evidence_refs:
                 raise ValueError("追问建议缺少目的、题面或证据")
         elif self.purpose is not None or self.probe_question is not None:
