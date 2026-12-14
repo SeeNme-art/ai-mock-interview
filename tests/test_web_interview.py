@@ -213,6 +213,61 @@ class WebInterviewTests(unittest.TestCase):
             self.assertEqual({v["index_version"] for v in ranked["versions"].values()}, {manifest["index_version"]})
             self.assertNotIn("retrieval", plan("disable-vector", False))
 
+    @unittest.skipUnless(find_spec("faiss") and find_spec("fastembed"), "requires optional vector dependencies")
+    def test_opt_in_rag_generation_bills_first_turn_and_falls_back_on_failed_check(self):
+        from app.kb.retrieval import rebuild_index
+
+        class Embedder:
+            dimension, model_id = 2, "pilot"
+
+            def embed(self, texts):
+                return [(1, 0) for _ in texts]
+
+        calls = []
+        candidate = "知识库按段落创建索引时，怎样减少切断上下文的风险？"
+
+        def transport(body, *_):
+            request = json.loads(body)
+            context = json.loads(request["messages"][1]["content"])
+            calls.append(context)
+            result = ({"grounded": approved, "same_rubric": True, "single_focus": True, "no_hint": True}
+                      if "candidate" in context else {"question": candidate, "source_id": context["sources"][0]})
+            payload = {"model": request["model"], "usage": {"prompt_tokens": 180, "completion_tokens": 20, "total_tokens": 200},
+                       "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": json.dumps(result)}}]}
+            return 200, json.dumps(payload).encode()
+
+        self.settings = self.settings.model_copy(update={"deepseek_api_key": "fake-credential", "llm_web_enabled": True,
+                                                         "llm_web_total_nanos": 50_000_000,
+                                                         "llm_web_session_nanos": 20_000_000, "llm_web_turn_nanos": 5_000_000})
+        with patch("app.web.workspace.DeepSeekGateway", partial(DeepSeekGateway, transport=transport)):
+            self.client = self.new_client()
+        bank = self.root / "question_bank.db"
+        import_seed(bank, read_seed(ROOT / "data/seeds/knowledge_questions.json"))
+        rebuild_index(bank, self.root / "index/questions", Embedder())
+        for i, approved in enumerate((False, True)):
+            preview = self.request("POST", "/drafts/preview", key=f"preview-{i}", body={"source": "text", "text": "PRIVATE_TEST"})
+            new = self.request("POST", "/sessions", key=f"confirm-{i}", status=201, body={
+                "draft_id": preview["draft_id"], "material": preview["material"],
+                "mode": "knowledge_only", "cloud_assistance": True})
+            base = f"/sessions/{new['session_id']}"
+            with patch("app.kb.embedding.LocalChineseEmbedder", return_value=Embedder()):
+                plan = self.request("PATCH", base + "/config", key=f"plan-{i}", status=202,
+                                    body={"expected_revision": new["revision"], "choices": {"directions": ["rag"]}, "vector": True})
+            for _ in range(2):
+                self.request("POST", base + "/start", key=f"start-{i}", status=202,
+                             body={"expected_revision": plan["revision"], "rag_pilot": True})
+            state = self.request("GET", base + "/state")
+            self.assertIsNotNone(state["current"], state["operation"])
+            turn = state["current"]
+            self.assertEqual(turn["generation_method"], "generated" if approved else "original")
+            self.assertEqual(turn["question"], candidate if approved else calls[-1]["content"])
+            self.assertEqual(turn["fallback_reason"], None if approved else "pilot_rejected")
+            with closing(connect(self.root / "interviews.db", readonly=True)) as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM call_attempt WHERE turn_id=?",
+                                            (turn["turn_id"],)).fetchone()[0], 2)
+        self.assertEqual(len(calls), 4)
+        self.assertNotIn("PRIVATE_TEST", json.dumps(calls))
+
     def test_cloud_mode_is_explicit_and_uses_validated_feedback(self):
         from app.core.tracing import init_tracing, shutdown_tracing
 

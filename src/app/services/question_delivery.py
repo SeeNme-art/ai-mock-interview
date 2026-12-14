@@ -66,8 +66,8 @@ def _project_question(db: sqlite3.Connection, slot: sqlite3.Row) -> dict | None:
     }
 
 
-def _store_question(db: sqlite3.Connection, slot: sqlite3.Row, question: dict, reason: str | None, now: str) -> dict:
-    turn_id, exchange_id = uuid4().hex, uuid4().hex
+def _store_question(db: sqlite3.Connection, slot: sqlite3.Row, question: dict, reason: str | None, now: str, *, pilot=False) -> dict:
+    turn_id, exchange_id = (slot["id"] if pilot else uuid4().hex), uuid4().hex
     task_type = slot["task_type"]
     snapshot = {"id": question.get("id"), "revision": question.get("revision"), "content_hash": question["content_hash"],
                 "objective": question["objective"], "plan_version": slot["plan_version"]}
@@ -76,6 +76,9 @@ def _store_question(db: sqlite3.Connection, slot: sqlite3.Row, question: dict, r
         snapshot["selection_method"] = "confirmed_project_template"
     if reason is None and slot["form_reason"] == "verified_bank_faiss":
         snapshot["selection_method"] = "faiss"
+    if pilot:
+        snapshot["pilot"] = {"version": "rag-v1", "accepted": "reviewed_hash" in question,
+                             "reviewed_hash": question.get("reviewed_hash", question["content_hash"])}
     rubric_keys = ("applicable_dimensions", "answer_points", "acceptable_alternatives", "common_errors")
     rubric = {"task_type": task_type, "rubric_version": PROJECT_RUBRIC_VERSION if task_type == "project" else RUBRIC_VERSION,
               **{key: question[key] for key in rubric_keys}}
@@ -83,7 +86,7 @@ def _store_question(db: sqlite3.Connection, slot: sqlite3.Row, question: dict, r
                   fallback_reason,state,question_snapshot_json,source_snapshot_json,rubric_snapshot_json,created_at)
                   VALUES (?,?,?,?,?,?,?,?,'awaiting_answer',?,?,?,?)""",
                (turn_id, slot["session_id"], slot["id"], task_type, question["dimension"], question["difficulty"],
-                "generated" if task_type == "project" else "original", reason,
+                "generated" if task_type == "project" or "reviewed_hash" in question else "original", reason,
                 canonical_json(snapshot), canonical_json(question["sources"]), canonical_json(rubric), now))
     db.execute("INSERT INTO exchange (id,turn_id,round_no,question_text) VALUES (?,?,0,?)",
                (exchange_id, turn_id, question["content"]))
@@ -91,13 +94,16 @@ def _store_question(db: sqlite3.Connection, slot: sqlite3.Row, question: dict, r
     return {"turn_id": turn_id, "exchange_id": exchange_id}
 
 
-def publish_plan_item(db: sqlite3.Connection, bank: Path, slot: sqlite3.Row, now: str) -> tuple[dict, str | None]:
+def publish_plan_item(db: sqlite3.Connection, bank: Path, slot: sqlite3.Row, now: str, *, candidate=None) -> tuple[dict, str | None]:
     if slot["task_type"] == "project":
         question, reason = _project_question(db, slot), None
     else:
         question, reason = _choose_question(db, bank, slot)
     if question is not None:
-        return _store_question(db, slot, question, reason, now), None
+        if candidate is not None:
+            from app.services.question_generation import apply_candidate
+            question, reason = apply_candidate(candidate, question, reason)
+        return _store_question(db, slot, question, reason, now, pilot=candidate is not None), None
     db.execute("UPDATE plan_item SET status='closed',outcome='generation_failed' WHERE id=?", (slot["id"],))
     return {"turn_id": None, "exchange_id": None}, "QUESTION_UNAVAILABLE"
 

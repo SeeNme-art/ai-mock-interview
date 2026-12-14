@@ -67,6 +67,10 @@ class Expected(Input):
     expected_revision: Revision
 
 
+class Start(Expected):
+    rag_pilot: bool = False
+
+
 class Configuration(Expected):
     choices: PlanChanges
     vector: bool = False
@@ -208,9 +212,11 @@ def business_api(workspace: Workspace, observe: Path) -> APIRouter:
         return _ok(show_plan(workspace.db, session_id))
 
     @router.post("/sessions/{session_id}/start", status_code=202)
-    def start(session_id: str, body: Expected, key: Key, tasks: BackgroundTasks):
+    def start(session_id: str, body: Start, key: Key, tasks: BackgroundTasks):
         workspace.prepare_cloud(session_id)
-        operation, _ = accept_start(workspace.db, session_id, body.expected_revision, key)
+        if body.rag_pilot and not workspace.cloud_enabled:
+            raise SessionError("CONFIGURATION_ERROR", "云端实验未开启")
+        operation, _ = accept_start(workspace.db, session_id, body.expected_revision, key, rag_pilot=body.rag_pilot)
         return schedule(tasks, session_id, operation)
 
     @router.post("/turns/{turn_id}/answer", status_code=202)

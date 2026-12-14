@@ -161,6 +161,9 @@ async function planningPage() {
     byId("plan-items").replaceChildren(...plan.items.map(item =>
       node("li", [types[item.task_type], directions[item.dimension], item.difficulty === "basic" ? "基础" : "应用"].join(" · "))));
     const hints = [...plan.hints];
+    byId("rag-pilot").checked = false;
+    byId("pilot-option").hidden = !(state.cloud_assistance && plan.retrieval?.method === "faiss" &&
+      plan.items[0]?.dimension === "rag");
     form.elements.vector.checked = Boolean(plan.retrieval);
     if (plan.retrieval?.method === "faiss") {
       hints.push("已使用本地向量检索排序。");
@@ -190,7 +193,7 @@ async function planningPage() {
     render(await api(base + "/config", "PATCH", {choices, vector: fields.has("vector"), expected_revision: state.revision}));
   }));
   start.addEventListener("click", handle(start, async () => {
-    await api(base + "/start", "POST", {expected_revision: state.revision});
+    await api(base + "/start", "POST", {expected_revision: state.revision, rag_pilot: byId("rag-pilot").checked});
     location.assign(view("interview"));
   }));
 }
@@ -211,6 +214,11 @@ async function interviewPage() {
     const waiting = turn?.state === "awaiting_answer";
     const canAdvance = !turn && !working && (!failed || state.progress.closed > 0);
     byId("question-meta").textContent = turn ? `第 ${turn.seq} 题 · ${types[turn.task_type]}${turn.round_no ? " · 追问 " + turn.round_no : ""}` : "";
+    if (turn?.task_type === "knowledge" && turn.generation_method === "generated") {
+      byId("question-meta").textContent += " · 基于审核资料生成";
+    } else if (turn?.fallback_reason?.startsWith("pilot_")) {
+      byId("question-meta").textContent += " · 实验生成未通过，使用审核原题";
+    }
     const idleQuestion = failed ? "题目暂未加载" : "当前题已处理";
     byId("question").textContent = !failed && turn?.state === "processing" ? "正在处理已保存的回答" :
       turn?.question ?? (working ? "正在准备题目" : idleQuestion);

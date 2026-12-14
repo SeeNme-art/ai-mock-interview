@@ -13,18 +13,20 @@ from app.db.business import (
     find_session, operation_epoch, upgrade_business, validate_request_key,
 )
 from app.db.sqlite import canonical_json, connect, sha256
+from app.services.question_generation import eligible, propose_first
 from app.services.question_delivery import publish_plan_item, session_progress
 
 STEP = "prepare_first_question"
 
 
-def accept_start(path: Path, session_id: str, expected_revision: int, key: str) -> tuple[str, bool]:
+def accept_start(path: Path, session_id: str, expected_revision: int, key: str, *, rag_pilot: bool = False) -> tuple[str, bool]:
     validate_request_key(key)
     if type(expected_revision) is not int or expected_revision < 1:
         raise ValueError("会话 revision 须为正整数")
     if not path.is_file():
         raise SessionError("RESOURCE_NOT_FOUND", "业务库尚未创建，请先确认材料")
-    request = canonical_json({"session_id": session_id, "expected_revision": expected_revision})
+    request = canonical_json({"session_id": session_id, "expected_revision": expected_revision,
+                              **({"rag_pilot": True} if rag_pilot else {})})
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         version = check_business_schema(db)
@@ -44,6 +46,8 @@ def accept_start(path: Path, session_id: str, expected_revision: int, key: str) 
         slot = _first_slot(db, session)
         if slot["status"] != "pending":
             raise SessionError("ILLEGAL_ACTION", "首个计划项已经处理", current_revision=revision)
+        if rag_pilot and not eligible(session, slot):
+            raise SessionError("ILLEGAL_ACTION", "实验首题需同意云端并使用本地向量检索选中 RAG 首题")
         if version == 2:
             upgrade_business(db, path, 3)
         epoch = session["control_epoch"] + 1
@@ -70,8 +74,9 @@ def start_epoch(path: Path, session_id: str, operation_id: str) -> int:
     return operation_epoch(path, session_id, operation_id, "start")
 
 
-def prepare_first_question(path: Path, bank: Path, session_id: str, operation_id: str, epoch: int) -> dict:
-    """Publish the original question and its readiness receipt in one transaction."""
+def prepare_first_question(path: Path, bank: Path, session_id: str, operation_id: str, epoch: int, *, model=None) -> dict:
+    """Do model work outside write locks. Recheck the slot and the bank at publication."""
+    candidate = propose_first(path, bank, session_id, operation_id, epoch, model)
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         check_business_schema(db)
@@ -88,7 +93,7 @@ def prepare_first_question(path: Path, bank: Path, session_id: str, operation_id
         if slot["status"] != "pending":
             raise SessionError("ILLEGAL_ACTION", "首个计划项已经处理")
         now = datetime.now(UTC).isoformat()
-        refs, error_code = publish_plan_item(db, bank, slot, now)
+        refs, error_code = publish_plan_item(db, bank, slot, now, candidate=candidate)
         status = "failed" if error_code else "succeeded"
         refs_json = canonical_json(refs)
         db.execute("INSERT INTO operation_step VALUES (?,?,?,?,1,?)",
@@ -126,7 +131,7 @@ def read_state(path: Path, session_id: str) -> dict:
                          ORDER BY expected_epoch DESC LIMIT 1""", (session_id, OWNER_ID)).fetchone()
         if version >= 3:
             current = db.execute("""SELECT t.id AS turn_id,e.id AS exchange_id,p.seq,e.round_no,t.state,e.question_text AS question,
-                                  t.task_type,t.dimension,t.difficulty,t.fallback_reason,e.answer_text AS answer,e.answered_at
+                                  t.task_type,t.dimension,t.difficulty,t.generation_method,t.fallback_reason,e.answer_text AS answer,e.answered_at
                                   FROM turn t JOIN plan_item p ON p.id=t.plan_item_id
                                   JOIN exchange e ON e.turn_id=t.id AND e.round_no=(
                                       SELECT max(round_no) FROM exchange WHERE turn_id=t.id

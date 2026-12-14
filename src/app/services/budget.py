@@ -157,7 +157,7 @@ def _reserve_call(path: Path, session_id: str, operation_id: str, step_key: str,
         account = _account(db, session_id) if version >= BUDGET_SCHEMA else None
         if account is None:
             raise SessionError("BUDGET_NOT_CONFIGURED", "会话尚未配置模型调用预算")
-        operation = db.execute("""SELECT expected_epoch,status FROM operation
+        operation = db.execute("""SELECT expected_epoch,status,kind,safe_request_json FROM operation
                                    WHERE id=? AND session_id=? AND owner_id=?""",
                                (operation_id, session_id, session["owner_id"])).fetchone()
         roles = {"PLANNING": {"plan"}, "ACTIVE": ACTIVE_ROLES, "FINISHED": CLOSING_ROLES}
@@ -183,7 +183,12 @@ def _reserve_call(path: Path, session_id: str, operation_id: str, step_key: str,
             if cloud["spent_nanos"] + cloud["reserved_nanos"] + reserve > cloud["total_limit_nanos"]:
                 raise SessionError("BUDGET_EXHAUSTED", "模型调用超出工作台总额度")
             if not db.execute("SELECT 1 FROM turn WHERE id=? AND session_id=?", (turn_id, session_id)).fetchone():
-                raise SessionError("ILLEGAL_ACTION", "云端调用需要本场已发布题目")
+                from app.services.question_generation import eligible
+                slot = db.execute("SELECT * FROM plan_item WHERE id=? AND session_id=?", (turn_id, session_id)).fetchone()
+                if (role not in {"question", "question_check"} or operation["kind"] != "start"
+                        or not json.loads(operation["safe_request_json"]).get("rag_pilot")
+                        or slot is None or not eligible(session, slot)):
+                    raise SessionError("ILLEGAL_ACTION", "云端调用需有效题目或获准的实验首题")
             committed = db.execute("""SELECT COALESCE(SUM(COALESCE(actual_nanos,reserved_nanos)),0)
                                       FROM call_attempt WHERE session_id=? AND turn_id=?""", (session_id, turn_id)).fetchone()[0]
             if committed + reserve > cloud["turn_limit_nanos"]:

@@ -31,11 +31,12 @@ class InterviewState(TypedDict, total=False):
 
 def _run_interview(path: Path, initial: InterviewState, command: InterviewCommand, *,
                    bank: Path | None = None, proposer: DemoProposer | None = None,
-                   evaluator: DemoEvaluator | None = None, model_version: str = "local-demo-v1") -> InterviewState:
+                   evaluator: DemoEvaluator | None = None, model=None, model_version: str = "local-demo-v1") -> InterviewState:
     def prepare(state: InterviewState) -> dict:
         if bank is None:
             raise RuntimeError("首题节点缺少审核题库配置")
-        return prepare_first_question(path, bank, state["session_id"], state["operation_id"], state["control_epoch"])
+        return prepare_first_question(path, bank, state["session_id"], state["operation_id"], state["control_epoch"],
+                                      **({"model": model} if model is not None else {}))
 
     def decide(state: InterviewState) -> dict:
         return process_answer(path, state["session_id"], state["operation_id"], state["control_epoch"], proposer,
@@ -85,7 +86,7 @@ def _run_operation(path: Path, session_id: str, operation_id: str, kind: Intervi
             evaluator = lambda context: model.evaluate(session_id, operation_id, context)
     initial = {"session_id": session_id, "operation_id": operation_id,
                "control_epoch": operation_epoch(path, session_id, operation_id, kind)}
-    result = _run_interview(path, initial, kind, bank=bank, proposer=proposer, evaluator=evaluator,
+    result = _run_interview(path, initial, kind, bank=bank, model=model, proposer=proposer, evaluator=evaluator,
                             model_version=PROMPT_VERSION if model is not None else "local-demo-v1")
     if kind == FINALIZE:
         generate_report(path, session_id)

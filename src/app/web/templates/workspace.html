@@ -89,6 +89,9 @@
         <section class="card stack" aria-label="当前计划">
           <h2>计划预览</h2><p id="plan-empty">选择设置后生成计划。</p>
           <ol class="plan-list" id="plan-items"></ol><div id="plan-hints"></div>
+          <label class="choice" id="pilot-option" hidden>
+            <input id="rag-pilot" type="checkbox"> 允许 DeepSeek 依据检索到的审核题生成 RAG 首题并复核（最多两次额外调用，失败使用审核原题）
+          </label>
           <button id="start" disabled>开始面试</button>
         </section>
       </div>
