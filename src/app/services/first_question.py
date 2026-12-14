@@ -108,7 +108,7 @@ def _resume_view(db: sqlite3.Connection, session: sqlite3.Row, operation: sqlite
     if operation is None or operation["expected_epoch"] != session["control_epoch"]:
         return None
     kind, status = operation["kind"], operation["status"]
-    if session["phase"] != ("FINISHED" if kind == "finalize" else "ACTIVE"):
+    if session["phase"] != ("FINISHED" if kind in ("finalize", "retry_evaluation") else "ACTIVE"):
         return None
     target = {"operation_id": operation["operation_id"], "kind": kind}
     if status == "recovery_required":
@@ -132,7 +132,7 @@ def read_state(path: Path, session_id: str) -> dict:
         operation = current = None
         if version >= 2:
             operation = db.execute("""SELECT id AS operation_id,kind,status,error_code,result_refs_json,expected_epoch FROM operation
-                         WHERE session_id=? AND owner_id=? AND kind IN ('start','answer','evaluate_answer','advance','skip','finalize')
+                         WHERE session_id=? AND owner_id=? AND kind IN ('start','answer','evaluate_answer','advance','skip','finalize','retry_evaluation')
                          ORDER BY expected_epoch DESC LIMIT 1""", (session_id, OWNER_ID)).fetchone()
         if version >= 3:
             current = db.execute("""SELECT t.id AS turn_id,e.id AS exchange_id,p.seq,e.round_no,t.state,e.question_text AS question,

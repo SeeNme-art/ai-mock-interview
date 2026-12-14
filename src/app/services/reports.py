@@ -179,22 +179,28 @@ def generate_report(path: Path, session_id: str) -> dict:
                     # Commit each legacy step so the next migration backs up its real predecessor.
                     upgrade_business(db, path, version + 1)
                     continue
-                facts, items = _report_items(db, session)
-                summary = aggregate_scores(facts, ended_early=session["end_reason"] != "completed")
-                snapshot = {
-                    "end_reason": session["end_reason"], "ended_at": session["ended_at"],
-                    "mode": session["mode"], "plan_version": session["plan_version"],
-                    "category_counts": summary["category_counts"], "items": items,
-                }
                 if version == 4:
                     upgrade_business(db, path, 5)
-                report_id = uuid4().hex
-                db.execute("""INSERT INTO report_revision(
-                                  id,session_id,revision_no,status,is_partial,counts_json,knowledge_score,project_score,
-                                  dimension_summary_json,evaluation_snapshot_json,improvements_json,model_context_json,created_at
-                              ) VALUES (?, ?, 1,'template_only', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                           (report_id, session_id, summary["is_partial"], canonical_json(summary["counts"]),
-                            summary["knowledge_score"], summary["project_score"], canonical_json(summary["dimension_summary"]),
-                            canonical_json(snapshot), canonical_json(_improvements(items)),
-                            canonical_json({"template_version": TEMPLATE_VERSION}), datetime.now(UTC).isoformat()))
-                return _view(db.execute("SELECT * FROM report_revision WHERE id=?", (report_id,)).fetchone())
+                return append_revision(db, session, 1)
+
+
+def append_revision(db: sqlite3.Connection, session: sqlite3.Row, revision: int) -> dict:
+    """Append an immutable snapshot under the caller's business write transaction."""
+    session_id = session["id"]
+    facts, items = _report_items(db, session)
+    summary = aggregate_scores(facts, ended_early=session["end_reason"] != "completed")
+    snapshot = {
+        "end_reason": session["end_reason"], "ended_at": session["ended_at"],
+        "mode": session["mode"], "plan_version": session["plan_version"],
+        "category_counts": summary["category_counts"], "items": items,
+    }
+    report_id = uuid4().hex
+    db.execute("""INSERT INTO report_revision(
+                      id,session_id,revision_no,status,is_partial,counts_json,knowledge_score,project_score,
+                      dimension_summary_json,evaluation_snapshot_json,improvements_json,model_context_json,created_at
+                  ) VALUES (?, ?, ?,'template_only', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               (report_id, session_id, revision, summary["is_partial"], canonical_json(summary["counts"]),
+                summary["knowledge_score"], summary["project_score"], canonical_json(summary["dimension_summary"]),
+                canonical_json(snapshot), canonical_json(_improvements(items)),
+                canonical_json({"template_version": TEMPLATE_VERSION}), datetime.now(UTC).isoformat()))
+    return _view(db.execute("SELECT * FROM report_revision WHERE id=?", (report_id,)).fetchone())

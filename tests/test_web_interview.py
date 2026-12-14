@@ -308,7 +308,7 @@ class WebInterviewTests(unittest.TestCase):
                 }}
                 if exchanges[-1]["answer"] == "记录命中的题目和修订号" and len(prompts) == 1:
                     del result["dimensions"]["correctness"]
-                if exchanges[-1]["answer"] == "合成引用校验":
+                if exchanges[-1]["answer"] == "合成引用校验" and len(prompts) <= 2:
                     ref["quote"] = "REJECTED_PRIVATE_MARKER"
             elif exchanges[-1]["answer"] == "合成引用校验":
                 result = {"should_probe": False, "reason": "直接进入评分"}
@@ -411,6 +411,24 @@ class WebInterviewTests(unittest.TestCase):
         self.assertNotIn("REJECTED_PRIVATE_MARKER", markdown)
         self.assertTrue(store.flush())
         self.assertTrue(store.list_traces(status="error", session_id=new["session_id"]))
+        route = "/turns/" + report["items"][2]["turn_id"] + "/evaluation/retry"
+        body = {"expected_revision": self.request("GET", base + "/state")["revision"]}
+        receipt = self.request("POST", route, key="manual-retry", body=body, status=202)
+        current = self.request("GET", base + "/state")
+        self.assertEqual(current["operation"]["status"], "succeeded", current["operation"])
+        self.assertEqual(self.request("POST", route, key="manual-retry", body=body, status=202), receipt)
+        self.assertEqual(len(prompts), 3)
+        latest = self.request("GET", base + "/report")
+        self.assertEqual(latest["revision_no"], 2)
+        self.assertEqual(latest["items"][2]["evaluation"]["status"], "ready")
+        self.assertEqual(latest["items"][0], report["items"][0])
+        self.assertEqual(self.request("GET", base + "/report?revision=1"), report)
+        self.request("POST", route, key="repeat-success", body={"expected_revision": current["revision"]}, status=409)
+        self.assertEqual(len(prompts), 3)
+        rejected = "/turns/" + report["items"][1]["turn_id"] + "/evaluation/retry"
+        self.request("POST", rejected, key="still-failing", body={"expected_revision": current["revision"]}, status=202)
+        self.assertEqual(self.request("GET", base + "/state")["operation"]["status"], "failed")
+        self.assertEqual(self.request("GET", base + "/report"), latest)
         with closing(connect(self.settings.observe_db, readonly=True)) as db:
             dumped = "\n".join(db.iterdump())
             for marker in ("RAW_PRIVATE_MARKER", "REJECTED_PRIVATE_MARKER", "fake-credential", "合成供应商拒绝", answer):

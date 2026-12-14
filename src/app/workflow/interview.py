@@ -15,10 +15,11 @@ from app.services.first_question import prepare_first_question, read_state
 from app.services.model_steps import PROMPT_VERSION, InterviewModel
 from app.services.probing import DemoProposer, process_answer
 from app.services.reports import generate_report
+from app.services.rescoring import RETRY, process_retry
 from app.workflow.checkpoints import invoke_graph
 
 
-InterviewCommand = Literal["start", "answer", "evaluate_answer", "advance", "skip", "finalize"]
+InterviewCommand = Literal["start", "answer", "evaluate_answer", "advance", "skip", "finalize", "retry_evaluation"]
 
 
 class InterviewState(TypedDict, total=False):
@@ -47,6 +48,10 @@ def _run_interview(path: Path, initial: InterviewState, command: InterviewComman
         return process_evaluation(path, state["session_id"], state["operation_id"], state["control_epoch"], evaluator,
                                   model_version=model_version)
 
+    def retry(state: InterviewState) -> dict:
+        return process_retry(path, state["session_id"], state["operation_id"], state["control_epoch"], evaluator,
+                             model_version=model_version)
+
     def advance(state: InterviewState) -> dict:
         if bank is None:
             raise RuntimeError("推进节点缺少审核题库配置")
@@ -61,14 +66,16 @@ def _run_interview(path: Path, initial: InterviewState, command: InterviewComman
     builder.add_node("prepare_first_question", prepare)
     builder.add_node("decide_follow_up", decide)
     builder.add_node(EVALUATE, evaluate)
+    builder.add_node(RETRY, retry)
     builder.add_node(ADVANCE_STEP, advance)
     builder.add_node(FINALIZE, finalize)
     builder.add_conditional_edges(START, lambda _: command,
                                   {"start": "prepare_first_question", "answer": "decide_follow_up",
-                                   EVALUATE: EVALUATE, ADVANCE: ADVANCE_STEP, SKIP: ADVANCE_STEP, FINALIZE: FINALIZE})
+                                   EVALUATE: EVALUATE, RETRY: RETRY, ADVANCE: ADVANCE_STEP, SKIP: ADVANCE_STEP, FINALIZE: FINALIZE})
     builder.add_edge("prepare_first_question", END)
     builder.add_edge("decide_follow_up", END)
     builder.add_edge(EVALUATE, END)
+    builder.add_edge(RETRY, END)
     builder.add_edge(ADVANCE_STEP, END)
     builder.add_edge(FINALIZE, END)
     with tracing_context(enabled=False):
@@ -83,7 +90,7 @@ def _run_operation(path: Path, session_id: str, operation_id: str, kind: Intervi
             raise SessionError("INVALID_INPUT", "样例和模型入口只能选一个")
         if kind == "answer":
             proposer = lambda context: model.propose(session_id, operation_id, context)
-        elif kind in (EVALUATE, FINALIZE):
+        elif kind in (EVALUATE, FINALIZE, RETRY):
             evaluator = lambda context: model.evaluate(session_id, operation_id, context)
     initial = {"session_id": session_id, "operation_id": operation_id,
                "control_epoch": operation_epoch(path, session_id, operation_id, kind)}

@@ -293,12 +293,20 @@ async function reportPage() {
   async function render() {
     const report = await api(base + "/report");
     const pending = report.status === "pending";
-    generate.hidden = !pending;
+    const state = await api(base + "/state");
+    const interrupted = state.resume?.reason === "recovery_required";
+    const rescoring = state.resume?.kind === "retry_evaluation";
+    generate.hidden = !pending && !interrupted;
+    generate.textContent = interrupted ? "继续已中断的任务" : "生成报告";
     const intro = pending ? "报告待生成。可继续完成收尾。" :
       `${report.source === "example" ? "示例固定评分。 " : report.cloud_assistance ? "实验性 DeepSeek 点评。 " : ""}已答 ${report.counts.answered} 题，` +
       `有效评分 ${report.counts.scored} 题${report.counts.skipped ? "，跳过 " + report.counts.skipped + " 题" : ""}。`;
-    byId("report-intro").textContent = intro;
-    if (pending) return true;
+    const status = interrupted ? "任务已中断，继续可能再次计费。" :
+      rescoring ? "正在补评，仍显示上次报告。" :
+      state.operation?.kind === "retry_evaluation" && state.operation.status === "failed" ?
+        "补评未完成，保留原报告。请检查额度和服务状态。" : "";
+    byId("report-intro").textContent = (report.revision_no ? "第 " + report.revision_no + " 版 · " : "") + intro + status;
+    if (pending) return !interrupted;
     const exportLink = byId("export");
     exportLink.href = "/api/v1/reports/" + encodeURIComponent(report.id) + "/export";
     exportLink.hidden = false;
@@ -323,6 +331,15 @@ async function reportPage() {
         const failure = evaluation.model_context?.validation_failure;
         const detail = failure ? `（${failure.field}，${failure.message}）` : "";
         body.append(node("p", `本题未产生有效评分${detail}。`, "muted"));
+        if (report.cloud_assistance && !state.resume) {
+          const retry = node("button", "仅补评本题（使用云端额度）", "secondary");
+          retry.addEventListener("click", handle(retry, async () => {
+            if (!confirm("将重新发送本题问答进行评分，成功后生成新一版报告。是否继续？")) return;
+            await api(`/turns/${item.turn_id}/evaluation/retry`, "POST", {expected_revision: state.revision});
+            await settle();
+          }));
+          body.append(retry);
+        }
       }
       for (const [name, result] of Object.entries(evaluation?.assessment?.dimensions ?? {})) {
         if (!result.applicable) continue;
@@ -336,7 +353,7 @@ async function reportPage() {
       section.append(body);
       return section;
     }));
-    return false;
+    return rescoring && !interrupted;
   }
   generate.addEventListener("click", handle(generate, async () => {
     const state = await api(base + "/state");
@@ -346,11 +363,14 @@ async function reportPage() {
     } else {
       await api(base + "/report/generate", "POST");
     }
-    await render();
+    await settle();
   }));
-  for (let count = 0; count < 10 && await render(); count++) {
-    await new Promise(resolve => setTimeout(resolve, 250));
+  async function settle() {
+    for (let count = 0; count < 60 && await render(); count++) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
   }
+  await settle();
 }
 
 async function waitDeletion(jobId) {

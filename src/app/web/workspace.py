@@ -196,7 +196,7 @@ class Workspace:
                 resume_interview(self.db, self.bank, session_id, operation_id=operation_id)
                 return
             kind = pending["kind"]
-            steps = {"start": "question.first", "answer": "decide_follow_up", "evaluate_answer": "evaluate_answer",
+            steps = {"retry_evaluation": "evaluation.retry", "start": "question.first", "answer": "decide_follow_up", "evaluate_answer": "evaluate_answer",
                      "advance": "question.advance", "skip": "question.skip", "finalize": "interview.finalize"}
             with operation_trace("web." + kind, session_id, operation_id) as trace:
                 source = current["source"]
