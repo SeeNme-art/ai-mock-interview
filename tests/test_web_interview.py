@@ -110,6 +110,49 @@ class WebInterviewTests(unittest.TestCase):
                                 key="ambiguous")
         self.assertEqual(ambiguous.json()["data"]["material"]["projects"], [])
 
+    @patch("app.services.ocr._request")
+    def test_pdf_ocr_requires_consent_and_reserves_every_page_once(self, request):
+        pdf = synthetic_pdf(text="First page", pages=2)
+
+        def submit(key, consent=True, data=pdf):
+            headers = {"Idempotency-Key": key, "Content-Type": "application/octet-stream"}
+            if consent:
+                headers["OCR-Consent"] = "send-pdf"
+            return self.client.post("/api/v1/drafts/document?format=pdf", headers=headers, content=data).json()
+
+        self.assertFalse(submit("preview")["data"]["ocr_available"])
+        self.settings = self.settings.model_copy(update={
+            "deepseek_api_key": "fake-credential", "llm_web_enabled": True, "ocr_daily_pages": 2,
+            "llm_web_total_nanos": 50_000_000, "llm_web_session_nanos": 20_000_000, "llm_web_turn_nanos": 5_000_000})
+        self.client = self.new_client()
+        self.assertEqual(submit("scan", False)["data"], {"missing_pages": [2], "page_count": 2, "ocr_available": True})
+        self.assertTrue(submit("text", data=synthetic_pdf(text="Local"))["ok"])
+        request.assert_not_called()
+        request.return_value = {"page_count": 2, "pages": [
+            {"index": 1, "text": "### 项目实践\n#### 工单分派\n个人职责：回放\n验证结果：通过\n"
+                                 "**技术栈：Python、Redis**\ncontact@example.test", "finish_reason": "stop"},
+            {"index": 0, "text": "ignored", "finish_reason": "stop"}]}
+        draft = submit("scan")["data"]
+        self.assertTrue(draft["source_text"].startswith("First page\n"))
+        self.assertNotIn("contact@example.test", draft["source_text"])
+        self.assertEqual(draft["ocr_pages"], [2])
+        self.assertEqual(draft["material"]["skills"], ["Python", "Redis"])
+        self.assertEqual(draft["material"]["projects"][0]["name"], "工单分派")
+        self.assertEqual(submit("scan")["error"]["code"], "OCR_DUPLICATE")
+        self.assertEqual(submit("again")["error"]["code"], "OCR_LIMIT")
+        request.assert_called_once()
+        self.assertNotIn(b"contact@example.test", (self.root / "ocr.db").read_bytes())
+
+    def test_markdown_heading_and_ambiguous_projects(self):
+        for i, tag in enumerate(("**项目名称：测试**", "#### 项目名称：测试", "- **项目名称：** 测试")):
+            data = self.request("POST", "/drafts/preview", key=f"tag-{i}", body={
+                "source": "text", "text": tag + "\n项目做法：回放\n项目结果：通过"})
+            self.assertEqual(data["material"]["projects"][0]["name"], "测试")
+        data = self.request("POST", "/drafts/preview", key="two", body={
+            "source": "text", "text": "技能：Python\n项目实践\n测试\n个人职责：回放\n技术栈：Redis\n项目经历\n其他\n验证结果：通过"})
+        self.assertEqual(data["material"]["projects"], [])
+        self.assertEqual(data["material"]["skills"], [])
+
     def test_pdf_text_and_manual_entry(self):
         response = self.upload(synthetic_pdf(text="Checked 37 rows."), "pdf")
         self.assertEqual(response.status_code, 200, response.text)
@@ -261,7 +304,9 @@ class WebInterviewTests(unittest.TestCase):
         bank = self.root / "question_bank.db"
         import_seed(bank, read_seed(ROOT / "data/seeds/knowledge_questions.json"))
         rebuild_index(bank, self.root / "index/questions", Embedder())
-        for i, approved in enumerate((False, True)):
+        for i, approved in enumerate((False, True, False)):
+            if i == 2:
+                candidate = "切分文档必须控制在 4739 字符以内时如何处理？"
             preview = self.request("POST", "/drafts/preview", key=f"preview-{i}", body={"source": "text", "text": "PRIVATE_TEST"})
             new = self.request("POST", "/sessions", key=f"confirm-{i}", status=201, body={
                 "draft_id": preview["draft_id"], "material": preview["material"],
@@ -278,11 +323,11 @@ class WebInterviewTests(unittest.TestCase):
             turn = state["current"]
             self.assertEqual(turn["generation_method"], "generated" if approved else "original")
             self.assertEqual(turn["question"], candidate if approved else calls[-1]["content"])
-            self.assertEqual(turn["fallback_reason"], None if approved else "pilot_rejected")
+            self.assertEqual(turn["fallback_reason"], ("pilot_rejected", None, "pilot_new_constraint")[i])
             with closing(connect(self.root / "interviews.db", readonly=True)) as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM call_attempt WHERE turn_id=?",
-                                            (turn["turn_id"],)).fetchone()[0], 2)
-        self.assertEqual(len(calls), 4)
+                                            (turn["turn_id"],)).fetchone()[0], 1 if i == 2 else 2)
+        self.assertEqual(len(calls), 5)
         self.assertNotIn("PRIVATE_TEST", json.dumps(calls))
 
     def test_cloud_mode_is_explicit_and_uses_validated_feedback(self):

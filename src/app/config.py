@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     llm_timeout_s: int = 30
     llm_max_retries: int = Field(default=1, ge=0, le=1)  # 供上层重试策略使用，适配层每次只发送一次
     llm_web_enabled: bool = False
+    ocr_daily_pages: int = Field(default=20, ge=0, le=1000)
     llm_web_total_nanos: int | None = Field(default=None, gt=0, le=10**15)
     llm_web_session_nanos: int | None = Field(default=None, gt=0, le=10**15)
     llm_web_turn_nanos: int | None = Field(default=None, gt=0, le=10**15)

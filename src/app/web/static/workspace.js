@@ -25,11 +25,12 @@ function notice(text, error = false) {
   view.classList.toggle("error", error);
 }
 
-async function api(path, method = "GET", payload) {
+async function api(path, method = "GET", payload, consent = false) {
   const options = {method};
   if (payload instanceof File) {
     if (!fileKeys.has(payload)) fileKeys.set(payload, crypto.randomUUID());
     options.headers = {"Content-Type": "application/octet-stream", "Idempotency-Key": fileKeys.get(payload)};
+    if (consent) options.headers["OCR-Consent"] = "send-pdf";
     options.body = payload;
   } else if (method !== "GET") {
     const body = JSON.stringify(payload ?? {});
@@ -44,6 +45,7 @@ async function api(path, method = "GET", payload) {
   if (!response.ok || !data?.ok) {
     const error = new Error(data?.error?.message ?? "请求暂时失败，请刷新后查看已保存进度。");
     error.code = data?.error?.code;
+    error.data = data?.data;
     throw error;
   }
   return data.data;
@@ -108,7 +110,19 @@ async function newPage() {
       const format = file?.name.split(".").pop().toLowerCase();
       if (!file || !["pdf", "docx"].includes(format)) throw new Error("请选择 PDF 或 DOCX 文件。");
       if (file.size > 5 * 1024 * 1024) throw new Error("文件最大 5 MiB，请缩小文件或粘贴文本。");
-      preview = await api("/drafts/document?format=" + format, "POST", file);
+      const path = "/drafts/document?format=" + format;
+      try {
+        preview = await api(path, "POST", file);
+      } catch (error) {
+        if (version !== inputVersion) return;
+        if (!error.data?.ocr_available) throw error;
+        const {page_count: pages, missing_pages: missing} = error.data;
+        if (!window.confirm(`第 ${missing.join("、")} 页没有可读文字。是否把完整 PDF（含个人信息，共 ${pages} 页）发送给 DeepSeek 进行 OCR？` +
+            `按整份文件计费，预计 ¥${(pages * 0.0015).toFixed(4)}，另计于面试预算之外。取消可改用粘贴文本。`)) throw error;
+        notice("正在识别，请勿重复提交。");
+        preview = await api(path, "POST", file, true);
+        if (version === inputVersion) notice(`已用 OCR 补全第 ${preview.ocr_pages.join("、")} 页，请核对原文。`);
+      }
     } else {
       preview = await api("/drafts/preview", "POST", {source: mode, text: mode === "text" ? form.elements.text.value : ""});
     }

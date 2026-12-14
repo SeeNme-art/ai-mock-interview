@@ -94,6 +94,7 @@ def _docx(content: bytes) -> str:
 
 class IncompletePDF(DocumentError):
     def __init__(self, pages: list[tuple[int, str]]):
+        self.pages = pages
         self.page_count = len(pages)
         self.missing = [number for number, text in pages if not text]
         numbers = "、".join(map(str, self.missing))
@@ -101,27 +102,24 @@ class IncompletePDF(DocumentError):
         super().__init__(code, f"共 {self.page_count} 页，第 {numbers} 页没有可读文字。请移除空白页或转成文字后再提交。")
 
 
-def inspect_pdf(content: bytes) -> list[tuple[int, str]]:
-    pages = []
-    try:
-        _extract(content, "pdf", pages)
-    except DocumentError as exc:
-        if not pages or exc.code != "DOCUMENT_NO_TEXT":
-            raise
-    return pages
-
-
 def extract_pdf_pages(content: bytes) -> list[tuple[int, str]]:
-    pages = inspect_pdf(content)
-    if any(not text for _, text in pages):
-        raise IncompletePDF(pages)
-    return pages
+    """Local question curation keeps only text pages, preserving source numbers."""
+    pages = []
+    _extract(content, "pdf", pages)
+    return [(number, text) for number, text in pages if text]
 
 
 def extract_document(content: bytes, document_format: DocumentFormat) -> str:
-    if document_format == "pdf":
-        return "\n".join(text for _, text in extract_pdf_pages(content))
-    return _extract(content, document_format, None)
+    pages = [] if document_format == "pdf" else None
+    try:
+        text = _extract(content, document_format, pages)
+    except DocumentError as exc:
+        if pages and exc.code == "DOCUMENT_NO_TEXT":
+            raise IncompletePDF(pages) from None
+        raise
+    if pages and any(not part for _, part in pages):
+        raise IncompletePDF(pages)
+    return text
 
 
 def _extract(content: bytes, document_format: DocumentFormat, pages: list[tuple[int, str]] | None) -> str:

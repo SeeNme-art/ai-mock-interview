@@ -20,7 +20,8 @@ from app.schemas.materials import Confirmation
 from app.schemas.planning import PlanChanges
 from app.services.advancement import accept_advance, accept_skip
 from app.services.answers import accept_answer
-from app.services.document_text import DocumentError, DocumentFormat, MAX_DOCUMENT_BYTES, document_too_large, extract_document
+from app.services.document_text import (DocumentError, DocumentFormat, IncompletePDF, MAX_DOCUMENT_BYTES,
+                                        document_too_large, extract_document)
 from app.services.finalization import accept_abort
 from app.services.first_question import accept_start, read_state
 from app.services.materials import ConfirmationConflict, DraftExpired, TEXT_LIMIT, confirm_material
@@ -168,9 +169,21 @@ def business_api(workspace: Workspace, observe: Path) -> APIRouter:
             if len(content) + len(chunk) > MAX_DOCUMENT_BYTES:
                 raise document_too_large()
             content.extend(chunk)
-        text = await run_in_threadpool(extract_document, bytes(content), format)
+        recognized = []
+        try:
+            text = await run_in_threadpool(extract_document, bytes(content), format)
+        except IncompletePDF as pdf:
+            if workspace.ocr is None or request.headers.get("OCR-Consent") != "send-pdf":
+                return JSONResponse({
+                    "ok": False,
+                    "data": {"page_count": pdf.page_count, "missing_pages": pdf.missing,
+                             "ocr_available": workspace.ocr is not None},
+                    "error": {"code": pdf.code, "message": str(pdf)},
+                }, status_code=422, headers={"Cache-Control": "no-store"})
+            text = await run_in_threadpool(workspace.ocr.recognize, key, bytes(content), pdf)
+            recognized = pdf.missing
         draft = workspace.preview(key, format, text, file_digest=sha256(content).hexdigest())
-        return _ok({**preview_data(draft), "source_text": text})
+        return _ok({**preview_data(draft), "source_text": text, "ocr_pages": recognized})
 
     @router.post("/sessions", status_code=201)
     def create_session(body: Confirm, key: Key):

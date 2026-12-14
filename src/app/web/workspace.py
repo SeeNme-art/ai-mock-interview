@@ -5,12 +5,14 @@ from contextlib import closing
 from datetime import UTC, datetime
 import json
 import logging
+import re
 from pathlib import Path
 import sqlite3
 from threading import Lock
 from typing import Literal
 
 from app.config import Settings
+from app.services.ocr import PDFRecognizer
 from app.core.logging_setup import log_event
 from app.core.telemetry import error_code
 from app.core.tracing import active_span, operation_trace
@@ -33,7 +35,8 @@ EXAMPLE = MaterialInput(
     skills=["Python", "FAISS", "SQLite", "检索评测"],
     projects=[ProjectInput(name="课程检索练习", action="实现文档分块并保存段落出处", result="用固定查询比较两种分块大小")],
 )
-LABELS = {"岗位描述": "jd_text", "技能": "skills", "项目名称": "name", "项目做法": "action", "项目结果": "result"}
+LABELS = {"岗位描述": "jd_text", "技能": "skills", "技术栈": "skills", "项目名称": "name",
+          "项目做法": "action", "个人职责": "action", "项目结果": "result", "验证结果": "result"}
 MaterialSource = Literal["example", "text", "form", "pdf", "docx"]
 
 
@@ -41,13 +44,30 @@ def _candidate(text: str) -> MaterialInput:
     values = {}
     project_fields = ("name", "action", "result")
     ambiguous_project = False
+    conflicts = set()
+    expect_title = False
+    seen_section = False
     for line in preview_text(text).splitlines():
-        tag, separator, value = line.replace("：", ":", 1).partition(":")
+        line = re.sub(r"^(?:#{1,6}|[-*•])\s+", "", line.strip()).replace("**", "").strip()
+        if not line:
+            continue
+        if line.rstrip(":") in {"项目实践", "项目经历"}:
+            ambiguous_project |= seen_section
+            expect_title = seen_section = True
+            continue
+        tag, separator, value = line.partition(":")
+        if expect_title and not separator and len(line) <= 48 and not re.search(r"[。!?！？]|^[-_]+$", line):
+            tag, separator, value = "项目名称", ":", line
+        expect_title = False
         if separator and tag.strip() in LABELS and value.strip():
             field = LABELS[tag.strip()]
             if field in project_fields and field in values:
                 ambiguous_project = True
+            if field in values and values[field] != value.strip():
+                conflicts.add(field)
             values[field] = value.strip()
+    for field in conflicts:
+        values.pop(field, None)
     skills = values.get("skills", "").replace("、", ",").replace("，", ",").split(",")
     project = {name: values[name] for name in project_fields if name in values} if not ambiguous_project else {}
     return MaterialInput(jd_text=values.get("jd_text"), skills=[skill.strip() for skill in skills if skill.strip()],
@@ -85,6 +105,8 @@ class Workspace:
         self._seed = seed
         self._bank_ready = False
         self.cloud_enabled = settings is not None and settings.llm_web_enabled
+        self.ocr = (PDFRecognizer(directory, settings.deepseek_api_key, settings.ocr_daily_pages)
+                    if self.cloud_enabled and settings.ocr_daily_pages else None)
         self._cloud_limits = None
         self._cloud_model = None
         self._active_jobs: set[str] = set()
