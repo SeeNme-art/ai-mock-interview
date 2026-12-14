@@ -24,6 +24,20 @@ class CurationTests(unittest.TestCase):
         self.review = Review(draft=draft, sources=[source], reviewer="fixture", rationale="synthetic",
                              source_checked=True, rubric_checked=True, privacy_checked=True)
 
+    def test_bank_60_balanced_and_reviewed_with_optional_extension(self):
+        from collections import Counter
+        from app.kb.seed import SeedBank
+
+        active = [q for q in self.bank.questions if q.status == "verified"]
+        self.assertEqual(Counter((q.dimension, q.difficulty) for q in active),
+                         {(d, level): 10 for d in ("agent", "rag", "backend") for level in ("basic", "applied")})
+        self.assertEqual(len({q.objective for q in active}), 60)
+        extra = read_seed(SEED.with_name("knowledge_extension.json"))
+        combined = SeedBank(questions=active + extra.questions, sources=self.bank.sources + extra.sources)
+        for q in combined.questions:
+            with self.subTest(question=q.id):
+                self.assertEqual(audit(q, combined, self.today), [])
+
     def test_pdf_drafts_keep_location_and_ignore_private_pages(self):
         result = leads(_pdf([["1. What is Recall@K?", "What is Recall@K?"]]), self.bank)
         self.assertEqual(len(result["items"]), 2)

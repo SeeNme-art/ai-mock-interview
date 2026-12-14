@@ -218,16 +218,16 @@ class WebInterviewTests(unittest.TestCase):
         self.assertEqual(len(legacy), 10)
         import_seed(path, bank.model_copy(update={"questions": legacy, "sources": legacy_sources}))
         session, revision, _ = self.configured(source="form")
-        self.assertEqual(len(list_questions(path)), 30)
+        self.assertEqual(len(list_questions(path)), 60)
         route = f"/sessions/{session}/config"
         plan = self.request("PATCH", route, key="single-five", status=202,
                             body={"expected_revision": revision, "choices": {"directions": ["rag"], "difficulty": "applied"}})
         self.assertEqual((plan["counts"]["knowledge"], plan["question_count"]), (5, 5))
-        error = self.request("PATCH", route, key="single-eight", status=409, body={
+        single = self.request("PATCH", route, key="single-eight", status=202, body={
             "expected_revision": plan["revision"], "choices": {"directions": ["rag"], "question_count": 8}})
-        self.assertEqual(error["code"], "QUESTION_UNAVAILABLE")
+        self.assertEqual((single["counts"]["knowledge"], len(single["items"])), (8, 8))
         wider = self.request("PATCH", route, key="two-eight", status=202, body={
-            "expected_revision": plan["revision"], "choices": {"directions": ["rag", "agent"], "question_count": 8}})
+            "expected_revision": single["revision"], "choices": {"directions": ["rag", "agent"], "question_count": 8}})
         self.assertEqual((wider["counts"]["knowledge"], len(wider["items"])), (8, 8))
 
     @unittest.skipUnless(find_spec("faiss") and find_spec("fastembed"), "requires optional vector dependencies")
@@ -267,7 +267,7 @@ class WebInterviewTests(unittest.TestCase):
             self.assertEqual(plan("stale", True)["retrieval"], {"method": "sqlite", "reason": "INDEX_STALE"})
 
             manifest = rebuild_index(bank, index, embedder)
-            self.assertEqual(len(manifest["questions"]), 30)
+            self.assertEqual(len(manifest["questions"]), 60)
             ranked = plan("aligned", True)["retrieval"]
             self.assertEqual(ranked["method"], "faiss")
             self.assertEqual({v["index_version"] for v in ranked["versions"].values()}, {manifest["index_version"]})

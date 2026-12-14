@@ -154,15 +154,16 @@ def measure_materials(cases: list[dict]) -> dict:
 def summarize_rankings(rows: list[dict], ranking: str) -> dict:
     positives = [row for row in rows if row["relevant_ids"]]
     negatives = [row for row in rows if not row["relevant_ids"]]
-    hit = recall = reciprocal = 0.0
+    first = hit = recall = reciprocal = 0.0
     for row in positives:
         relevant = set(row["relevant_ids"])
         positions = [position for position, question_id in enumerate(row[ranking][:3], 1) if question_id in relevant]
+        first += 1 in positions
         hit += bool(positions)
         recall += len(positions) / len(relevant)
         reciprocal += 1 / positions[0] if positions else 0
     total = len(positives)
-    return {"positives": total, "hit_at_3": hit / total if total else None,
+    return {"positives": total, "hit_at_1": first / total if total else None, "hit_at_3": hit / total if total else None,
             "recall_at_3": recall / total if total else None, "mrr_at_3": reciprocal / total if total else None,
             "no_candidate_samples": len(negatives),
             "no_candidate_correct": sum(not row[ranking] for row in negatives)}
@@ -202,9 +203,16 @@ def measure_retrieval(cases: list[dict], model_dir: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", default="debug", choices=("debug", "holdout"))
+    parser.add_argument("--retrieval-suite", choices=("m4", "expansion", "transfer"), default="m4",
+                        help="choose a frozen query set for the local index")
     parser.add_argument("--model-dir", type=Path, help="opt in to local FAISS comparison using prepared assets")
     args = parser.parse_args()
     samples, versions = load_samples(DATASET)
+    if args.retrieval_suite != "m4":
+        raw = (DATASET.parent / f"retrieval_{args.retrieval_suite}.json").read_bytes()
+        extra = json.loads(raw)
+        samples["retrieval"] = extra["cases"]
+        versions["retrieval"] = {"version": extra["version"], "sha256": sha256(raw).hexdigest()}
     bank = {question.id: question for question in read_seed(SEED).questions if question.status == "verified"}
     validate_labels(samples, bank)
     selected = {name: [case for case in batch if case["split"] == args.split] for name, batch in samples.items()}

@@ -140,6 +140,12 @@ class InterviewPlanTests(unittest.TestCase):
     def test_limited_candidates_leave_existing_plan_intact(self):
         session = self.session(mode="knowledge_only")
         first = self.build(session)
+        # Recreate the old five-per-bucket capacity after the default bank expanded.
+        payload = self.seed.model_dump(mode="json")
+        for row in payload["questions"]:
+            if row["stable_faiss_id"] % 100 > 10:
+                row.update(status="retired", revision=row["revision"] + 1)
+        import_seed(self.bank, SeedBank.model_validate(payload))
         for changes in ({"directions": ["rag"], "question_count": 8},
                         {"directions": ["agent"], "difficulty": "applied", "question_count": 8}):
             with self.subTest(changes=changes), self.assertRaises(PlanningError) as error:
@@ -152,8 +158,8 @@ class InterviewPlanTests(unittest.TestCase):
         payload = self.seed.model_dump(mode="json")
         rows = {question["id"]: question for question in payload["questions"]}
         for row in rows.values():
-            if row["revision"] == 1:
-                row.update(status="retired", revision=2)
+            if row["stable_faiss_id"] not in {101, 102, 103, 104, 201, 202, 203, 301, 302, 303}:
+                row.update(status="retired", revision=row["revision"] + 1)
         victim = rows["agent-tool-executor"]
         victim.update(status="retired", revision=victim["revision"] + 1)
         duplicate = rows["agent-json-schema"]

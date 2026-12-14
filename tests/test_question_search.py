@@ -51,7 +51,7 @@ class QuestionSearchTests(unittest.TestCase):
             document_text(question): vectors.get(question["id"], (1, 0))
             for question in list_questions(self.db)
         })
-        self.query = "考察点：限制模型可以执行的操作\n岗位要求：实现有权限控制的 Agent 服务\n相关技能：工具调用、参数校验"
+        self.query = "相关技能：工具调用、参数校验\n考察点：限制模型可以执行的操作\n岗位要求：实现有权限控制的 Agent 服务"
         self.embedder.vectors[self.query] = (10, 0)
 
     def search(self, *, exclude_ids=(), top_k=3):
@@ -83,6 +83,23 @@ class QuestionSearchTests(unittest.TestCase):
             self.assertEqual(row["index_version"], manifest["index_version"])
             self.assertTrue(row["question"]["sources"])
         self.assertEqual(self.search(top_k=1), result[:1])
+
+    def test_rare_term_breaks_dense_tie_but_never_overrides_exclusions(self):
+        from app.kb.retrieval import MAX_LEXICAL_BONUS
+
+        for text in self.embedder.vectors:
+            self.embedder.vectors[text] = (1, 0)
+        rebuild_index(self.db, self.index, self.embedder)
+        self.jd = ""
+        self.skills = ["ＳＣＨＥＭＡ", "schema"]
+        self.embedder.vectors[query_text(self.objective, self.jd, self.skills)] = (1, 0)
+        results = self.search()
+        self.assertEqual(results[0]["question"]["id"], "agent-json-schema")
+        self.assertEqual(results[0]["score"], 1.0)
+        self.assertGreater(results[0]["ranking_score"], 1.0)
+        self.assertLessEqual(results[0]["ranking_score"], 1.0 + MAX_LEXICAL_BONUS)
+        excluded = self.search(exclude_ids=["agent-json-schema"])
+        self.assertEqual([row["question"]["stable_faiss_id"] for row in excluded], [101, 104])
 
     def test_drafts_retired_and_seen_questions_never_rank(self):
         self.update_question("agent-tool-executor", status="retired")

@@ -1,8 +1,10 @@
 """Offline FAISS build and candidate ranking against the approved SQLite bank."""
 from __future__ import annotations
 
+from collections import Counter
 from hashlib import sha256 as hash_bytes
 import json
+from math import log, sqrt
 import os
 from pathlib import Path
 import re
@@ -12,10 +14,12 @@ from uuid import uuid4
 import faiss
 import numpy as np
 
-from .seed import Difficulty, Dimension
+from .seed import Difficulty, Dimension, prompt_key
 from .store import canonical_json, list_questions, read_bank, read_questions, sha256
 
-QUERY_VERSION = "objective-jd-skills-v1"
+QUERY_VERSION = "skills-jd-objective-hybrid-v2"
+LEXICAL_WEIGHT = 0.10
+MAX_LEXICAL_BONUS = 0.20
 
 
 class Embedder(Protocol):
@@ -35,19 +39,41 @@ class IndexUnavailable(ValueError):
 
 def document_text(question: dict) -> str:
     points = "；".join(question["answer_points"][:3])
-    return f"题干：{question['content']}\n考察点：{question['objective']}\n要点：{points}"
+    return f"主题：{'、'.join(question['tags'])}\n题干：{question['content']}\n考察点：{question['objective']}\n要点：{points}"
 
 
 def query_text(objective: str, jd: str, skills: Sequence[str]) -> str:
     if not objective.strip():
         raise ValueError("考察点不能为空")
-    parts = [f"考察点：{objective.strip()}"]
-    if jd.strip():
-        parts.append(f"岗位要求：{jd.strip()}")
+    parts = []
     clean_skills = [skill.strip() for skill in skills if skill.strip()]
     if clean_skills:
         parts.append("相关技能：" + "、".join(clean_skills))
+    # Put specific job signals ahead of the generic planning objective.
+    parts.append(f"考察点：{objective.strip()}")
+    if jd.strip():
+        parts.append(f"岗位要求：{jd.strip()}")
     return "\n".join(parts)
+
+
+def _terms(text: str) -> set[str]:
+    terms = set()
+    for token in re.findall(r"[a-z0-9]+|[一-鿿]+", prompt_key(text)):
+        if token.isascii():
+            terms.add(token)
+        else:
+            terms.update(token[i:i + 2] for i in range(len(token) - 1))
+    return terms
+
+
+def _lexical_scores(questions: Sequence[dict], query: str) -> dict[int, float]:
+    """IDF weighted overlap within the eligible set. No material is persisted."""
+    terms = _terms(query)
+    documents = {q["stable_faiss_id"]: _terms(document_text(q)) for q in questions}
+    frequency = Counter(term for tokens in documents.values() for term in tokens)
+    weights = {term: log((len(questions) + 1) / count) for term, count in frequency.items()}
+    return {key: sum(weights[t] for t in sorted(tokens & terms)) / sqrt(max(len(tokens), 1))
+            for key, tokens in documents.items()}
 
 
 def _unit_vectors(embedder: Embedder, texts: Sequence[str]) -> np.ndarray:
@@ -159,9 +185,16 @@ def search_questions(db_path: Path, index_path: Path, embedder: Embedder, *, obj
     # Search the entire small public index before applying the SQL candidate set.
     scores, ids = index.search(query, index.ntotal)
     by_id = {question["stable_faiss_id"]: question for question in eligible}
-    ranked = sorted(((float(score), int(key)) for score, key in zip(scores[0], ids[0]) if key in by_id),
-                    key=lambda item: (-item[0], item[1]))
-    return [
-        {"question": by_id[key], "score": score, "index_version": version, "query_version": QUERY_VERSION}
-        for score, key in ranked[:top_k]
-    ]
+    # Avoid matching every query to the same generic planning objective.
+    specifics = " ".join([*skills, jd]).strip()
+    lexical = _lexical_scores(eligible, specifics or objective)
+    ranked = []
+    for score, key in zip(scores[0], ids[0]):
+        key = int(key)
+        if key not in by_id:
+            continue
+        bonus = min(MAX_LEXICAL_BONUS, LEXICAL_WEIGHT * lexical[key])
+        ranked.append({"question": by_id[key], "score": float(score), "ranking_score": float(score) + bonus,
+                       "index_version": version, "query_version": QUERY_VERSION})
+    ranked.sort(key=lambda result: (-result["ranking_score"], result["question"]["stable_faiss_id"]))
+    return ranked[:top_k]

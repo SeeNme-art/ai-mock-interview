@@ -1,329 +1,648 @@
 {
   "sources": [
-    {"id":"lc-workflow", "title":"LangGraph: Workflows and agents", "locator":"https://docs.langchain.com/oss/python/langgraph/workflows-agents", "section":"Workflows and agents", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"lc-interrupt", "title":"LangGraph: Interrupts", "locator":"https://docs.langchain.com/oss/python/langgraph/interrupts", "section":"Side effects called before interrupt must be idempotent", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"lc-structured", "title":"LangChain: Structured output", "locator":"https://docs.langchain.com/oss/python/langchain/structured-output", "section":"Schema validation error", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"deepseek-json", "title":"DeepSeek: Chat Completions API", "locator":"https://api-docs.deepseek.com/api/create-chat-completion/", "section":"Request · response_format", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"deepseek-tools", "title":"DeepSeek: Tool Calls", "locator":"https://api-docs.deepseek.com/guides/tool_calls/", "section":"工具调用示例及模型不执行函数的说明", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"lc-splitters", "title":"LangChain: Text splitter integrations", "locator":"https://docs.langchain.com/oss/python/integrations/splitters", "section":"Text structure-based / Length-based", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"faiss-metric", "title":"FAISS: MetricType and distances", "locator":"https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances", "section":"How can I index vectors for cosine similarity?", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"lc-rag-eval", "title":"LangSmith: Evaluate a RAG application", "locator":"https://docs.langchain.com/langsmith/evaluate-rag-tutorial", "section":"Define evaluators", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"python-sqlite", "title":"Python 3.12: sqlite3", "locator":"https://docs.python.org/3.12/library/sqlite3.html", "section":"How to use the connection context manager", "source_type":"official_docs", "source_version":"3.12", "checked_at":"2026-11-20"},
-    {"id":"fastapi-async", "title":"FastAPI: Concurrency and async / await", "locator":"https://fastapi.tiangolo.com/async/", "section":"Path operation functions / Other utility functions", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"pydantic-strict", "title":"Pydantic: Strict Mode", "locator":"https://pydantic.dev/docs/validation/latest/concepts/strict_mode/", "section":"Strict Mode / As a validation parameter", "source_type":"official_docs", "checked_at":"2026-11-20"},
-    {"id":"lc-graph-api","title":"LangGraph: Graph API overview","locator":"https://docs.langchain.com/oss/python/langgraph/graph-api","section":"Reducers and edges","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"lc-persistence","title":"LangGraph: Persistence","locator":"https://docs.langchain.com/oss/python/langgraph/persistence","section":"Threads and checkpoints","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"lc-fault","title":"LangGraph: Fault tolerance","locator":"https://docs.langchain.com/oss/python/langgraph/fault-tolerance","section":"Retry policies and timeouts","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"faiss-indexes","title":"FAISS: Indexes","locator":"https://github.com/facebookresearch/faiss/wiki/Faiss-indexes","section":"Flat indexes, identifiers and removal","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"lc-deep-retrieval","title":"Deep Agents: Retrieval","locator":"https://docs.langchain.com/oss/python/deepagents/retrieval","section":"Build a retriever","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"elastic-rank-eval","title":"Elasticsearch: Ranking evaluation API","locator":"https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-rank-eval","section":"Recall and rated documents","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"elastic-rrf","title":"Elasticsearch: Reciprocal rank fusion","locator":"https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion","section":"RRF formula","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"http-semantics","title":"IETF RFC 9110: HTTP Semantics","locator":"https://www.rfc-editor.org/rfc/rfc9110.html","section":"9.2.2 Idempotent Methods; 13.1.1 If-Match","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"fastapi-response","title":"FastAPI: Response Model","locator":"https://fastapi.tiangolo.com/tutorial/response-model/","section":"Response filtering","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"sqlite-wal","title":"SQLite: Write-Ahead Logging","locator":"https://www.sqlite.org/wal.html","section":"Concurrency","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"sqlite-rowvalue","title":"SQLite: Row Values","locator":"https://www.sqlite.org/rowvalue.html","section":"Scrolling Window Queries","source_type":"official_docs","checked_at":"2026-11-22"},
-    {"id":"sqlite-upsert","title":"SQLite: UPSERT","locator":"https://www.sqlite.org/lang_upsert.html","section":"Uniqueness conflict target","source_type":"official_docs","checked_at":"2026-11-22"}
+    {"id":"lc-workflow-r2","title":"LangGraph: Workflows and agents","locator":"https://docs.langchain.com/oss/python/langgraph/workflows-agents","section":"Workflows and agents","source_type":"official_docs","source_version":"LangGraph Python 1.x · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lc-interrupt-r2","title":"LangGraph: Interrupts","locator":"https://docs.langchain.com/oss/python/langgraph/interrupts","section":"Side effects called before interrupt must be idempotent","source_type":"official_docs","source_version":"LangGraph Python 1.x · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lc-structured-r2","title":"LangChain: Structured output","locator":"https://docs.langchain.com/oss/python/langchain/structured-output","section":"Schema validation error","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"deepseek-json-r2","title":"DeepSeek: Chat Completions API","locator":"https://api-docs.deepseek.com/api/create-chat-completion/","section":"Request · response_format","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"deepseek-tools-r2","title":"DeepSeek: Tool Calls","locator":"https://api-docs.deepseek.com/guides/tool_calls/","section":"工具调用示例及模型不执行函数的说明","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lc-splitters-r2","title":"LangChain: Text splitter integrations","locator":"https://docs.langchain.com/oss/python/integrations/splitters","section":"Text structure-based / Length-based","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"faiss-metric-r2","title":"FAISS: MetricType and distances","locator":"https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances","section":"How can I index vectors for cosine similarity?","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lc-rag-eval-r2","title":"LangSmith: Evaluate a RAG application","locator":"https://docs.langchain.com/langsmith/evaluate-rag-tutorial","section":"Define evaluators","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"python-sqlite-r2","title":"Python 3.12: sqlite3","locator":"https://docs.python.org/3.12/library/sqlite3.html","section":"How to use the connection context manager","source_type":"official_docs","source_version":"CPython 3.12 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"fastapi-async-r2","title":"FastAPI: Concurrency and async / await","locator":"https://fastapi.tiangolo.com/async/","section":"Path operation functions / Other utility functions","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"pydantic-strict-r2","title":"Pydantic: Strict Mode","locator":"https://pydantic.dev/docs/validation/latest/concepts/strict_mode/","section":"Strict Mode / As a validation parameter","source_type":"official_docs","source_version":"Pydantic v2 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lc-graph-api-r2","title":"LangGraph: Graph API overview","locator":"https://docs.langchain.com/oss/python/langgraph/graph-api","section":"Reducers and edges","source_type":"official_docs","source_version":"LangGraph Python 1.x · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lc-persistence-r2","title":"LangGraph: Persistence","locator":"https://docs.langchain.com/oss/python/langgraph/persistence","section":"Threads and checkpoints","source_type":"official_docs","source_version":"LangGraph Python 1.x · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lc-fault-r2","title":"LangGraph: Fault tolerance","locator":"https://docs.langchain.com/oss/python/langgraph/fault-tolerance","section":"Retry policies and timeouts","source_type":"official_docs","source_version":"LangGraph Python 1.x · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"faiss-indexes-r2","title":"FAISS: Indexes","locator":"https://github.com/facebookresearch/faiss/wiki/Faiss-indexes","section":"Index summary, Flat indexes, identifiers and removal","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lc-deep-retrieval-r2","title":"Deep Agents: Retrieval","locator":"https://docs.langchain.com/oss/python/deepagents/retrieval","section":"Build a retriever, 2-step RAG and Agentic RAG","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"elastic-rank-eval-r2","title":"Elasticsearch: Ranking evaluation API","locator":"https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-rank-eval","section":"Recall and rated documents","source_type":"official_docs","source_version":"Elasticsearch v9 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"elastic-rrf-r2","title":"Elasticsearch: Reciprocal rank fusion","locator":"https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion","section":"RRF formula","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"http-semantics-r2","title":"IETF RFC 9110: HTTP Semantics","locator":"https://www.rfc-editor.org/rfc/rfc9110.html","section":"9.2.2 Idempotent Methods; 13.1.1 If-Match","source_type":"official_docs","source_version":"RFC 9110 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"fastapi-response-r2","title":"FastAPI: Response Model","locator":"https://fastapi.tiangolo.com/tutorial/response-model/","section":"Response filtering","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"sqlite-wal-r2","title":"SQLite: Write-Ahead Logging","locator":"https://www.sqlite.org/wal.html","section":"Concurrency","source_type":"official_docs","source_version":"SQLite 3 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"sqlite-rowvalue-r2","title":"SQLite: Row Values","locator":"https://www.sqlite.org/rowvalue.html","section":"Scrolling Window Queries","source_type":"official_docs","source_version":"SQLite 3 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"sqlite-upsert-r2","title":"SQLite: UPSERT","locator":"https://www.sqlite.org/lang_upsert.html","section":"Uniqueness conflict target","source_type":"official_docs","source_version":"SQLite 3 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"dify-chat","title":"Dify Chat Messages","locator":"https://docs.dify.ai/en/api-reference/chat-messages/send-chat-message","section":"user, conversation_id","source_type":"official_docs","source_version":"Dify App API v1 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"dify-sse","title":"Dify Consume Streaming Responses","locator":"https://docs.dify.ai/en/api-reference/guides/streaming","section":"SSE events and application types","source_type":"official_docs","source_version":"Dify App API v1 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lg-stream","title":"LangGraph streaming","locator":"https://docs.langchain.com/oss/python/langgraph/streaming","section":"Stream modes, messages from specific nodes","source_type":"official_docs","source_version":"LangGraph Python 1.x · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lg-memory","title":"LangGraph persistence","locator":"https://docs.langchain.com/oss/python/langgraph/persistence","section":"Thread state and memory store","source_type":"official_docs","source_version":"LangGraph Python 1.x · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"lg-graph","title":"LangGraph Graph API","locator":"https://docs.langchain.com/oss/python/langgraph/graph-api","section":"Conditional edges, Send, Command, recursion limit","source_type":"official_docs","source_version":"LangGraph Python 1.x · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"dify-flow","title":"Dify Chatflow App API","locator":"https://docs.dify.ai/en/api-reference/guides/chatflow","section":"Reconnect and retrieve the final answer","source_type":"official_docs","source_version":"Dify App API v1 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"sbert-query","title":"Sentence Transformers semantic search","locator":"https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html","section":"Symmetric vs asymmetric search","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"hf-download","title":"Hugging Face Hub downloads","locator":"https://huggingface.co/docs/huggingface_hub/guides/download","section":"Download a specific version","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"sbert-rank","title":"Sentence Transformers retrieve and rerank","locator":"https://www.sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html","section":"Re-Ranker Cross-Encoder","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"faiss-faq","title":"FAISS FAQ","locator":"https://github.com/facebookresearch/faiss/wiki/FAQ","section":"Batch search, duplicate vectors, nprobe","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"faiss-distance","title":"FAISS metric types","locator":"https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances","section":"Squared L2 and cosine similarity","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"faiss-train","title":"FAISS Faster search","locator":"https://github.com/facebookresearch/faiss/wiki/Faster-search","section":"Training an inverted file index","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"req-quick","title":"Requests Quickstart","locator":"https://requests.readthedocs.io/en/latest/user/quickstart/","section":"JSON response, POST requests, status codes","source_type":"official_docs","source_version":"Requests 2.34.2 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"req-advanced","title":"Requests Advanced Usage","locator":"https://requests.readthedocs.io/en/latest/user/advanced/","section":"Session objects, body content workflow, timeouts","source_type":"official_docs","source_version":"Requests 2.34.2 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"fast-upload","title":"FastAPI Request Files","locator":"https://fastapi.tiangolo.com/tutorial/request-files/","section":"UploadFile and bytes","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"py-queue","title":"Python queue","locator":"https://docs.python.org/3.12/library/queue.html","section":"Queue.task_done and Queue.join","source_type":"official_docs","source_version":"CPython 3.12 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"py-logging","title":"Python logging","locator":"https://docs.python.org/3.12/library/logging.html","section":"Logger.propagate","source_type":"official_docs","source_version":"CPython 3.12 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"py-mock","title":"Python unittest.mock","locator":"https://docs.python.org/3.12/library/unittest.mock.html","section":"Where to patch","source_type":"official_docs","source_version":"CPython 3.12 · 2026-12-14","checked_at":"2026-12-14"},
+    {"id":"fast-bg","title":"FastAPI Background Tasks","locator":"https://fastapi.tiangolo.com/tutorial/background-tasks/","section":"Caveat","source_type":"official_docs","source_version":"官方在线文档 · 2026-12-14","checked_at":"2026-12-14"}
   ],
   "questions": [
     {
-      "id":"agent-workflow-boundary", "stable_faiss_id":101, "revision":2, "dimension":"agent", "difficulty":"basic",
+      "id":"agent-workflow-boundary", "stable_faiss_id":101, "revision":3, "dimension":"agent", "difficulty":"basic",
       "content":"在一个固定顺序的问答流程中，工作流与 Agent 的主要区别是什么？",
       "objective":"分辨代码预先规定路径与模型在权限内动态选动作。",
-      "answer_points":["工作流按预设步骤或条件分支执行。", "Agent 可以依当前信息动态决定后续步骤或工具调用。"],
+      "answer_points":["工作流按预设步骤或条件分支执行。","Agent 可以依当前信息动态决定后续步骤或工具调用。"],
       "acceptable_alternatives":["用固定的面试状态推进对比由模型选择下一步检索还是追问，能说明决策权位置即可。"],
-      "common_errors":["把是否调用大模型当成唯一区别。", "认为有条件分支的流程就必然是 Agent。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["workflow","model-vs-code"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["lc-workflow"]
+      "common_errors":["把是否调用大模型当成唯一区别。","认为有条件分支的流程就必然是 Agent。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["workflow","model-vs-code","自主决策","固定工作流"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-workflow-r2"]
     },
     {
-      "id":"agent-interrupt-replay", "stable_faiss_id":102, "revision":2, "dimension":"agent", "difficulty":"applied",
+      "id":"agent-interrupt-replay", "stable_faiss_id":102, "revision":3, "dimension":"agent", "difficulty":"applied",
       "content":"LangGraph 节点先写数据库，再通过 interrupt 等用户输入。恢复后记录重复，你会怎么处理？",
       "objective":"解释暂停恢复的节点重放，并给出可验证的数据库去重方案。",
-      "answer_points":["恢复时节点从头重跑，interrupt 前的写入可能再次执行。", "以操作 ID 和步骤键标识一次业务写入，用唯一约束保证重复执行复用结果。", "若写入与记录完成状态属于同一业务事务，避免已写入但未记账的窗口。"],
+      "answer_points":["恢复时节点从头重跑，interrupt 前的写入可能再次执行。","以操作 ID 和步骤键标识一次业务写入，用唯一约束保证重复执行复用结果。","若写入与记录完成状态属于同一业务事务，避免已写入但未记账的窗口。"],
       "acceptable_alternatives":["把前置写入移到独立步骤，说明该步骤遇到写成功后失败重试时仍需幂等。"],
       "common_errors":["认为恢复从 interrupt 的下一行开始，节点前半段不会再次执行。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["langgraph","checkpoint","idempotency"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["lc-interrupt"]
+      "applicable_dimensions":["correctness","depth"], "tags":["langgraph","checkpoint","idempotency","暂停恢复","副作用"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-interrupt-r2"]
     },
     {
-      "id":"agent-json-schema", "stable_faiss_id":103, "revision":2, "dimension":"agent", "difficulty":"basic",
+      "id":"agent-json-schema", "stable_faiss_id":103, "revision":3, "dimension":"agent", "difficulty":"basic",
       "content":"模型输出能解析为 JSON，为什么还需要按业务 schema 校验？",
       "objective":"分辨 JSON 语法、字段契约和业务真实性。",
-      "answer_points":["JSON 可解析只说明满足语法，不能保证字段齐全、类型正确或枚举和值域符合约定。", "应用先校验字段并对不合格结果走有限重试或降级，合格后再消费。", "字段合格仍需检查业务约束，例如评分引用是否来自实际回答。"],
+      "answer_points":["JSON 可解析只说明满足语法，不能保证字段齐全、类型正确或枚举和值域符合约定。","应用先校验字段并对不合格结果走有限重试或降级，合格后再消费。","字段合格仍需检查业务约束，例如评分引用是否来自实际回答。"],
       "acceptable_alternatives":["以评分 0–4 和引用必须出现于原文为例，分别说明结构和值域检查与业务检查。"],
       "common_errors":["把 JSON 对象模式等同于指定业务 schema 已通过。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["json","schema","prompt"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["deepseek-json","lc-structured"]
+      "applicable_dimensions":["correctness","depth"], "tags":["json","schema","prompt","结构化输出","字段校验"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["deepseek-json-r2","lc-structured-r2"]
     },
     {
-      "id":"agent-tool-executor", "stable_faiss_id":104, "revision":2, "dimension":"agent", "difficulty":"basic",
+      "id":"agent-tool-executor", "stable_faiss_id":104, "revision":3, "dimension":"agent", "difficulty":"basic",
       "content":"模型返回一次工具调用后，从工具参数到工具结果之间由哪些组件负责？",
       "objective":"辨认模型提出调用、应用执行、工具结果回传的职责。",
-      "answer_points":["模型回传工具名称和参数，应用根据已注册工具和参数约束判断能否执行。", "应用执行工具，将结果以对应工具调用 ID 关联后继续交给模型。"],
+      "answer_points":["模型回传工具名称和参数，应用根据已注册工具和参数约束判断能否执行。","应用执行工具，将结果以对应工具调用 ID 关联后继续交给模型。"],
       "acceptable_alternatives":["客户端或框架可封装校验与回传，但能明确实际运行函数的是应用控制的执行器。"],
       "common_errors":["把模型生成工具调用参数理解为模型已经运行了应用中的函数。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["tool-calling","executor"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["deepseek-tools"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["tool-calling","executor","工具调用","参数校验"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["deepseek-tools-r2"]
     },
     {
-      "id":"rag-chunk-boundary", "stable_faiss_id":201, "revision":2, "dimension":"rag", "difficulty":"applied",
+      "id":"rag-chunk-boundary", "stable_faiss_id":201, "revision":3, "dimension":"rag", "difficulty":"applied",
       "content":"检索经常返回包含关键词、却缺少解释上下文的片段。你会如何验证问题是否出在切分？",
       "objective":"围绕切分边界提出可对照的排查方法。",
-      "answer_points":["检查缺失内容是否在同一原文的相邻片段，排除原始资料本身缺失。", "用一组固定查询比较两种切分设置，固定嵌入模型与 TopK，检查完整证据是否被取回。", "尝试按段落或标题边界切分，或调整邻接重叠，检查上下文完整性与重复内容之间的取舍。"],
+      "answer_points":["检查缺失内容是否在同一原文的相邻片段，排除原始资料本身缺失。","用一组固定查询比较两种切分设置，固定嵌入模型与 TopK，检查完整证据是否被取回。","尝试按段落或标题边界切分，或调整邻接重叠，检查上下文完整性与重复内容之间的取舍。"],
       "acceptable_alternatives":["检索后回取相邻或父级段落作为对照，能够解释如何判断是否补回关键证据。"],
-      "common_errors":["只改生成提示词，未查看原文与检索回来的片段。", "同时更换模型、索引与切分策略，无法归因。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["chunking","evaluation"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["lc-splitters","lc-rag-eval"]
+      "common_errors":["只改生成提示词，未查看原文与检索回来的片段。","同时更换模型、索引与切分策略，无法归因。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["chunking","evaluation","切分","上下文","分段"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-splitters-r2","lc-rag-eval-r2"]
     },
     {
-      "id":"rag-cosine-faiss", "stable_faiss_id":202, "revision":2, "dimension":"rag", "difficulty":"basic",
+      "id":"rag-cosine-faiss", "stable_faiss_id":202, "revision":3, "dimension":"rag", "difficulty":"basic",
       "content":"想用 FAISS 的内积索引实现余弦相似度排序，建索引和查询时分别要做什么？",
       "objective":"解释内积和余弦之间的归一化条件。",
-      "answer_points":["内积受向量长度影响，余弦相似度还除以两侧向量的范数。", "加入索引前对库向量做 L2 归一化，查询时对查询向量也做同样归一化，再按较大的内积排序。"],
+      "answer_points":["内积受向量长度影响，余弦相似度还除以两侧向量的范数。","加入索引前对库向量做 L2 归一化，查询时对查询向量也做同样归一化，再按较大的内积排序。"],
       "acceptable_alternatives":["用单位向量的平方 L2 距离排序，说明距离越小对应余弦越大。"],
-      "common_errors":["直接把未归一化的内积分数解释成余弦。", "只归一化查询向量，忽略库向量长度。", "把零向量当成可以正常比较余弦相似度的向量。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["faiss","cosine","normalization"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["faiss-metric"]
+      "common_errors":["直接把未归一化的内积分数解释成余弦。","只归一化查询向量，忽略库向量长度。","把零向量当成可以正常比较余弦相似度的向量。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["faiss","cosine","normalization","余弦","归一化"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-metric-r2"]
     },
     {
-      "id":"rag-failure-attribution", "stable_faiss_id":203, "revision":2, "dimension":"rag", "difficulty":"applied",
+      "id":"rag-failure-attribution", "stable_faiss_id":203, "revision":3, "dimension":"rag", "difficulty":"applied",
       "content":"一个 RAG 系统给出了错误答案。怎样区分是证据没找到，还是模型拿到证据却没答对？",
       "objective":"区分检索覆盖与生成正确性，提出独立诊断。",
-      "answer_points":["先看应支持答案的证据是否出现在实际传入生成器的上下文。", "证据缺失优先排查检索、过滤或上下文截断。证据充分时检查答案是否依托上下文以及是否与参考答案一致。", "可把人工确认的证据固定提供给同一生成流程，观察错误是否消失。"],
+      "answer_points":["先看应支持答案的证据是否出现在实际传入生成器的上下文。","证据缺失优先排查检索、过滤或上下文截断。证据充分时检查答案是否依托上下文以及是否与参考答案一致。","可把人工确认的证据固定提供给同一生成流程，观察错误是否消失。"],
       "acceptable_alternatives":["有标注时分别计算检索覆盖和生成正确率，并展示能支持错误归因的样例。"],
-      "common_errors":["仅看最终正确率就判断检索器有问题。", "仅凭检索片段与问题相关就认定它足以回答问题。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["retrieval","groundedness","evaluation"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["lc-rag-eval"]
+      "common_errors":["仅看最终正确率就判断检索器有问题。","仅凭检索片段与问题相关就认定它足以回答问题。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["retrieval","groundedness","evaluation","证据召回","答案验证","上下文"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-rag-eval-r2"]
     },
     {
-      "id":"backend-sqlite-context", "stable_faiss_id":301, "revision":2, "dimension":"backend", "difficulty":"basic",
+      "id":"backend-sqlite-context", "stable_faiss_id":301, "revision":3, "dimension":"backend", "difficulty":"basic",
       "content":"在 Python sqlite3 中，退出 with conn 后数据库事务和连接各发生什么？",
       "objective":"分清事务提交回滚和连接关闭两个生命周期。",
-      "answer_points":["存在打开事务时，正常退出提交，异常退出回滚。", "该上下文不会自动关闭连接，仍需显式 close 或外层 contextlib.closing 管理。"],
+      "answer_points":["有打开的事务且未启用 autocommit=True 时，正常退出提交，异常退出回滚。","该上下文不会自动关闭连接，仍需显式 close 或外层 contextlib.closing 管理。"],
       "acceptable_alternatives":["用事务结束后仍可使用连接说明差异，并指出没有打开事务时无事务可提交。"],
       "common_errors":["认为 with conn 必然开启事务，且退出时一定关闭连接。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["python","sqlite","transaction"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["python-sqlite"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["python","sqlite","transaction","事务","连接管理"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["python-sqlite-r2"]
     },
     {
-      "id":"backend-fastapi-blocking-io", "stable_faiss_id":302, "revision":2, "dimension":"backend", "difficulty":"applied",
+      "id":"backend-fastapi-blocking-io", "stable_faiss_id":302, "revision":3, "dimension":"backend", "difficulty":"applied",
       "content":"FastAPI 的 async def 路由里直接调用同步网络 SDK，为什么可能拖慢同一事件循环上的其他请求，怎么改？",
       "objective":"辨认同步阻塞 I/O 跨进事件循环的影响，给出安全替代。",
-      "answer_points":["同步网络 I/O 直接运行在该 async def 内时会阻塞事件循环，在返回前其他协程不能继续该事件循环上的执行。", "可使用异步客户端并 await，或把阻塞调用显式放线程池，也可用由 FastAPI 调度到线程池的同步路由。"],
+      "answer_points":["同步网络 I/O 直接运行在该 async def 内时会阻塞事件循环，在返回前其他协程不能继续该事件循环上的执行。","可使用异步客户端并 await，或把阻塞调用显式放线程池，也可用由 FastAPI 调度到线程池的同步路由。"],
       "acceptable_alternatives":["能解释将请求交给后台任务或独立进程的适用条件，并保持错误和结果处理。"],
       "common_errors":["认为把函数声明成 async def 就会自动使其内部的同步调用异步。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["fastapi","async","io"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["fastapi-async"]
+      "applicable_dimensions":["correctness","depth"], "tags":["fastapi","async","io","阻塞调用","事件循环"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["fastapi-async-r2"]
     },
     {
-      "id":"backend-pydantic-strict", "stable_faiss_id":303, "revision":2, "dimension":"backend", "difficulty":"basic",
+      "id":"backend-pydantic-strict", "stable_faiss_id":303, "revision":3, "dimension":"backend", "difficulty":"basic",
       "content":"Pydantic 的 int 字段收到字符串 3 时，普通模式和严格模式可能有何不同？",
       "objective":"区分类型转换和严格输入校验，避免把隐式转换当原始类型正确。",
-      "answer_points":["默认宽松校验通常将数字字符串转换为整数。", "严格模式的 int 字段拒绝字符串，可按字段或校验调用开启严格模式。"],
+      "answer_points":["默认宽松校验通常将数字字符串转换为整数。","严格模式的 int 字段拒绝字符串，可按字段或校验调用开启严格模式。"],
       "acceptable_alternatives":["可用题目 revision 作为例子，同时说明有些其他类型的 JSON 严格模式规则不同。"],
       "common_errors":["认为默认类型标注会拒绝所有可转换的输入。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["pydantic","strict-validation"],
-      "status":"verified", "checked_at":"2026-11-20", "source_refs":["pydantic-strict"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["pydantic","strict-validation","严格校验","输入类型","Pydantic"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["pydantic-strict-r2"]
     },
     {
-      "id":"agent-state-reducer", "stable_faiss_id":105, "revision":1, "dimension":"agent", "difficulty":"basic",
+      "id":"agent-state-reducer", "stable_faiss_id":105, "revision":2, "dimension":"agent", "difficulty":"basic",
       "content":"两个节点都往同一份候选证据列表写结果。LangGraph 状态上的 reducer 负责什么？",
       "objective":"说明共享状态字段如何合并节点更新。",
       "answer_points":["状态字段的 reducer 定义旧值与新更新怎样合并；没有指定合并语义的普通更新通常替换字段。","若希望累计列表，可用拼接或按业务 ID 合并并解释重复项怎么处理。"],
       "acceptable_alternatives":["用不同字段保存各分支结果，再在汇总节点显式合并。"],
       "common_errors":["认为 reducer 负责调度节点；默认同一字段的并发写总能自动合并。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["state","reducer"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["lc-graph-api"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["state","reducer","并发写入","状态合并"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-graph-api-r2"]
     },
     {
-      "id":"agent-thread-isolation", "stable_faiss_id":106, "revision":1, "dimension":"agent", "difficulty":"basic",
+      "id":"agent-thread-isolation", "stable_faiss_id":106, "revision":2, "dimension":"agent", "difficulty":"basic",
       "content":"同一个支持恢复的面试图服务两场面试，怎样避免读到对方的 checkpoint？",
       "objective":"说明 LangGraph thread 与业务会话的定位关系。",
       "answer_points":["每场使用独立的 thread_id，续跑使用原 ID。","应用在访问 checkpoint 前校验业务会话及归属。"],
       "acceptable_alternatives":["可以对业务 ID 建一张与 graph thread 的映射表。"],
       "common_errors":["所有面试用固定 thread_id；把 thread_id 当身份验证。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["checkpoint","thread"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["lc-persistence"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["checkpoint","thread","会话隔离","检查点"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-persistence-r2"]
     },
     {
-      "id":"agent-retry-policy", "stable_faiss_id":107, "revision":1, "dimension":"agent", "difficulty":"applied",
+      "id":"agent-retry-policy", "stable_faiss_id":107, "revision":2, "dimension":"agent", "difficulty":"applied",
       "content":"一个生成节点有时服务暂不可用，也会因为材料不合格失败。你会怎样配置重试？",
       "objective":"为不同失败类型配置有限重试。",
       "answer_points":["仅对明确的暂时故障按次数与时间预算重试，可退避。","材料或 schema 无法满足时返回修正提示或降级；带副作用的步骤先保证幂等。"],
       "acceptable_alternatives":["用供应商错误类型分类，再由业务层决定可否重试。"],
       "common_errors":["无限重试或把所有异常都归为暂时网络故障。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["retry","budget"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["lc-fault"]
+      "applicable_dimensions":["correctness","depth"], "tags":["retry","budget","重试","RetryPolicy","退避","暂时故障"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-fault-r2"]
     },
     {
-      "id":"agent-tool-schema-mismatch", "stable_faiss_id":108, "revision":1, "dimension":"agent", "difficulty":"applied",
+      "id":"agent-tool-schema-mismatch", "stable_faiss_id":108, "revision":2, "dimension":"agent", "difficulty":"applied",
       "content":"模型给了字段齐全的工具参数，但请求访问另一场面试。执行器应该在哪些地方阻拦？",
       "objective":"区分工具输入类型校验与对象级授权。",
       "answer_points":["工具名和参数先按白名单与 schema 核验。","用服务端身份校验目标资源和动作，未授权时返回失败，不执行工具。"],
       "acceptable_alternatives":["缩小工具签名，由应用注入会话 ID 而非接受模型填写。"],
       "common_errors":["认为 JSON 或 strict schema 合法就可以直接执行。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["tools","authorization"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["deepseek-tools","pydantic-strict"]
+      "applicable_dimensions":["correctness","depth"], "tags":["tools","authorization","权限校验","参数校验"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["deepseek-tools-r2","pydantic-strict-r2"]
     },
     {
-      "id":"agent-parallel-join", "stable_faiss_id":109, "revision":1, "dimension":"agent", "difficulty":"applied",
+      "id":"agent-parallel-join", "stable_faiss_id":109, "revision":2, "dimension":"agent", "difficulty":"applied",
       "content":"检索岗位资料和读取已确认项目可以并行。如何保证汇总只在需要的数据都到齐后执行？",
       "objective":"设计并行分支与明确汇合条件。",
       "answer_points":["为两个独立分支安排并行，并在汇合处明确等待两边状态。","明确一支失败时等待、降级或阻止汇总，测试先后完成顺序。"],
       "acceptable_alternatives":["先分别保存结果或失败标记，由条件节点按齐备状态继续。"],
       "common_errors":["任意分支结束就直接读取另一个尚未完成的字段。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["parallel","join"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["lc-graph-api"]
+      "applicable_dimensions":["correctness","depth"], "tags":["parallel","join","并行汇合"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-graph-api-r2"]
     },
     {
-      "id":"agent-tool-time-budget", "stable_faiss_id":110, "revision":1, "dimension":"agent", "difficulty":"applied",
+      "id":"agent-tool-time-budget", "stable_faiss_id":110, "revision":2, "dimension":"agent", "difficulty":"applied",
       "content":"工具执行有 2 秒期限，超过后流程已改用已有证据。迟到的工具结果该怎么处理？",
       "objective":"控制超时后的回退与结果提交资格。",
       "answer_points":["区分取消请求与停止消费旧结果，超时后走事先定义的回退。","提交结果前检查它是否仍属于当前操作，避免迟到结果覆盖回退结果。"],
       "acceptable_alternatives":["用操作代次或仅允许一次成功的状态更新实现。"],
       "common_errors":["假定等待超时就能撤销第三方工具副作用。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["timeout","late-result"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["lc-fault"]
+      "applicable_dimensions":["correctness","depth"], "tags":["timeout","late-result","工具超时","截止时间","超时回退","迟到结果"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-fault-r2"]
     },
     {
-      "id":"rag-top-k", "stable_faiss_id":204, "revision":1, "dimension":"rag", "difficulty":"basic",
+      "id":"rag-top-k", "stable_faiss_id":204, "revision":2, "dimension":"rag", "difficulty":"basic",
       "content":"检索设置 Top K=5，它限定什么？为什么调大后答案未必更准？",
       "objective":"辨认检索条数与证据密度的取舍。",
       "answer_points":["Top K 为排名靠前的候选数量上限，可能因约束实际少于 K。","增大 K 可能带入无关或重复上下文，应比较证据覆盖和成本。"],
       "acceptable_alternatives":["用固定查询比较 K=3 和 K=5，再检查传给生成器的证据。"],
       "common_errors":["把 K 当召回率或认为返回越多一定越准。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["top-k","context"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["lc-deep-retrieval","elastic-rank-eval"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["top-k","context","Top K","上下文","召回率"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-deep-retrieval-r2","elastic-rank-eval-r2"]
     },
     {
-      "id":"rag-recall-at-k", "stable_faiss_id":205, "revision":1, "dimension":"rag", "difficulty":"basic",
+      "id":"rag-recall-at-k", "stable_faiss_id":205, "revision":2, "dimension":"rag", "difficulty":"basic",
       "content":"人工标了 4 篇相关文档，前三个结果里命中 2 篇。Recall@3 是多少，和 Hit@3 有何不同？",
       "objective":"计算指定截断位的相关文档覆盖。",
       "answer_points":["Recall@3 是 2/4，即 0.5，分母为全部已标相关文档。","Hit@3 只判断前三条是否至少命中一个，本查询为 1。"],
       "acceptable_alternatives":["用比例和二值两个量说明评价差异。"],
       "common_errors":["用 2/3 算召回率，或把 Hit@3 当命中篇数。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["recall","hit"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["elastic-rank-eval"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["recall","hit","Top K","查全率","命中率"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["elastic-rank-eval-r2"]
     },
     {
-      "id":"rag-hard-filter", "stable_faiss_id":206, "revision":1, "dimension":"rag", "difficulty":"basic",
+      "id":"rag-hard-filter", "stable_faiss_id":206, "revision":2, "dimension":"rag", "difficulty":"basic",
       "content":"向量相似最高的是另一岗位方向的题，而用户只选了 RAG。该如何选题？",
       "objective":"区分候选资格和语义排序。",
       "answer_points":["先按用户选择、题库审核状态和难度限定资格。","只在合格候选间按相似度排序，无候选时提示。"],
       "acceptable_alternatives":["先取宽候选再做硬过滤并补取到目标数量，只要候选不足显式处理。"],
       "common_errors":["用相似度高低覆盖方向、审核状态等硬约束。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["filter","retrieval"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["faiss-indexes","lc-deep-retrieval"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["filter","retrieval","硬过滤","候选资格","权限过滤"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-indexes-r2","lc-deep-retrieval-r2"]
     },
     {
-      "id":"rag-index-rebuild", "stable_faiss_id":207, "revision":1, "dimension":"rag", "difficulty":"basic",
+      "id":"rag-index-rebuild", "stable_faiss_id":207, "revision":2, "dimension":"rag", "difficulty":"basic",
       "content":"旧索引和新嵌入模型都是 512 维，换模型后可以直接用新模型去查旧索引吗？",
       "objective":"说明向量维度相同不等于向量空间兼容。",
       "answer_points":["同样的向量维数不足以保证可比，同一索引的库和查询应使用兼容的编码版本。","用新模型重建候选向量并联同模型标识、数据快照验证和切换。"],
       "acceptable_alternatives":["保留旧模型与旧索引成对服务，验证新的一对后切换。"],
       "common_errors":["仅比较维数并让查询混用模型版本。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["embedding","index-version"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["faiss-indexes","lc-deep-retrieval"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["embedding","index-version","模型迁移","版本","编码器"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-indexes-r2","lc-deep-retrieval-r2"]
     },
     {
-      "id":"rag-rrf", "stable_faiss_id":208, "revision":1, "dimension":"rag", "difficulty":"applied",
+      "id":"rag-rrf", "stable_faiss_id":208, "revision":2, "dimension":"rag", "difficulty":"applied",
       "content":"关键词检索和向量检索的分数不可直接比较，怎样把两组排序合成一组？",
       "objective":"基于排名解释 RRF 融合。",
       "answer_points":["RRF 对同一文档在各列表的 1/(常数+名次) 求和，名次靠前贡献较大。","按文档去重后比较融合排名，在固定样本上与单检索对比。"],
       "acceptable_alternatives":["可提出带权 RRF，并说明权重必须用调试集验证。"],
       "common_errors":["直接加未经校准的原始分数并称为 RRF。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["fusion","hybrid"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["elastic-rrf"]
+      "applicable_dimensions":["correctness","depth"], "tags":["fusion","hybrid","排名融合","混合检索"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["elastic-rrf-r2"]
     },
     {
-      "id":"rag-empty-gold", "stable_faiss_id":209, "revision":1, "dimension":"rag", "difficulty":"applied",
+      "id":"rag-empty-gold", "stable_faiss_id":209, "revision":2, "dimension":"rag", "difficulty":"applied",
       "content":"一条评测查询按人工标注没有任何合格题。怎样纳入检索评测？",
       "objective":"区分无相关候选样本和常规召回样本。",
       "answer_points":["这类样本分开统计正确拒绝或覆盖提示，不把无相关项当 Recall@K 的分母。","先确认真的无相关候选而不是标注遗漏，记录负例总数。"],
       "acceptable_alternatives":["分别报告有答案检索指标和无候选的误返回率。"],
       "common_errors":["给空分母强行加一，或无说明地删除所有困难负例。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["evaluation","negative"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["elastic-rank-eval"]
+      "applicable_dimensions":["correctness","depth"], "tags":["evaluation","negative","无相关项","评测负例"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["elastic-rank-eval-r2"]
     },
     {
-      "id":"rag-document-updates", "stable_faiss_id":210, "revision":1, "dimension":"rag", "difficulty":"applied",
+      "id":"rag-document-updates", "stable_faiss_id":210, "revision":2, "dimension":"rag", "difficulty":"applied",
       "content":"文档第 3 节被改写，检索却仍引用旧句。你会怎样更新索引并避免混用版本？",
       "objective":"同步正文修订、索引版本和证据引用。",
       "answer_points":["定位受影响的文档与分块 ID，替换对应向量或重建匹配的索引快照。","查询时核验索引和正文版本，引用携带稳定 ID 与修订。"],
       "acceptable_alternatives":["先离线构建新索引，校验清单后原子切换。"],
       "common_errors":["仅修改正文或重算查询向量，继续返回旧版分块。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["index-maintenance","citation"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["faiss-indexes"]
+      "applicable_dimensions":["correctness","depth"], "tags":["index-maintenance","citation","增量索引","文档版本"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-indexes-r2"]
     },
     {
-      "id":"backend-http-idempotent", "stable_faiss_id":304, "revision":1, "dimension":"backend", "difficulty":"basic",
+      "id":"backend-http-idempotent", "stable_faiss_id":304, "revision":2, "dimension":"backend", "difficulty":"basic",
       "content":"第一次 DELETE 成功但响应丢失，第二次返回 404。两次状态码不同，能否仍然符合幂等？",
       "objective":"区分请求预期效果与响应内容。",
       "answer_points":["幂等判断看多次请求与一次请求的预期服务端效果。","资源持续不存在时两次状态码可以不同。"],
       "acceptable_alternatives":["用第二次返回 204 的实现说明同一效果也可采用相同状态码。"],
       "common_errors":["认为幂等要求每个响应字段或状态码完全相同。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["http","idempotency"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["http-semantics"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["http","idempotency","幂等","状态码"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["http-semantics-r2"]
     },
     {
-      "id":"backend-response-filter", "stable_faiss_id":305, "revision":1, "dimension":"backend", "difficulty":"basic",
+      "id":"backend-response-filter", "stable_faiss_id":305, "revision":2, "dimension":"backend", "difficulty":"basic",
       "content":"内部会话对象有答案和调试字段，但历史列表只应返回标题和状态。怎样在 FastAPI 表达这个约束？",
       "objective":"通过公开输出模型限制接口字段。",
       "answer_points":["声明只含允许字段的响应模型，利用框架输出校验与过滤。","如直接构造 Response，应自行确保只序列化公开字段。"],
       "acceptable_alternatives":["先映射为独立摘要对象，再以响应模型校验。"],
       "common_errors":["仅在网页隐藏一列，却让接口照样返回内部字段。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["fastapi","output-schema"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["fastapi-response"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["fastapi","output-schema","响应序列化","字段过滤"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["fastapi-response-r2"]
     },
     {
-      "id":"backend-sql-parameters", "stable_faiss_id":306, "revision":1, "dimension":"backend", "difficulty":"basic",
+      "id":"backend-sql-parameters", "stable_faiss_id":306, "revision":2, "dimension":"backend", "difficulty":"basic",
       "content":"SQLite 查询按用户输入的标题筛选，怎样把标题作为值传给 SQL？",
       "objective":"说明参数绑定分隔 SQL 结构与数据。",
       "answer_points":["固定 SQL 形式，用占位符和参数绑定传值。","列名一类不能绑定为值的标识符，如需可选，使用固定白名单映射。"],
       "acceptable_alternatives":["对比 qmark 与命名参数两种绑定方式。"],
       "common_errors":["把用户标题直接拼到 SQL 字符串。"],
-      "applicable_dimensions":["correctness","relevance"], "tags":["sqlite","parameters"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["python-sqlite"]
+      "applicable_dimensions":["correctness","relevance"], "tags":["sqlite","parameters","参数绑定","SQLite"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["python-sqlite-r2"]
     },
     {
-      "id":"backend-wal-writer", "stable_faiss_id":307, "revision":1, "dimension":"backend", "difficulty":"applied",
+      "id":"backend-wal-writer", "stable_faiss_id":307, "revision":2, "dimension":"backend", "difficulty":"applied",
       "content":"启用 SQLite WAL 后，仍有两个写请求同时争用锁。应该怎样解释并处理？",
       "objective":"区分 WAL 的读写并行与写者串行。",
       "answer_points":["WAL 增强读与写并发，同一时刻仍只允许一个写者。","缩短写事务，把网络调用移出事务，可对短暂争用做有界等待或重试。"],
       "acceptable_alternatives":["通过合适的请求序列化避免竞争，保留超时与回滚验证。"],
       "common_errors":["声称 WAL 允许无限个并行写事务。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["wal","locking"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["sqlite-wal"]
+      "applicable_dimensions":["correctness","depth"], "tags":["wal","locking","并发写入","写锁"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["sqlite-wal-r2"]
     },
     {
-      "id":"backend-stale-write", "stable_faiss_id":308, "revision":1, "dimension":"backend", "difficulty":"applied",
+      "id":"backend-stale-write", "stable_faiss_id":308, "revision":2, "dimension":"backend", "difficulty":"applied",
       "content":"两个页面都看到修订 7。一个改到 8 后，另一个仍交旧表单。怎样避免覆盖新版本？",
       "objective":"用原子版本前提实现乐观并发控制。",
       "answer_points":["请求带预期修订或 If-Match，写事务里原子比较当前版本。","预期不符时拒绝并读取新状态，不用旧表单覆盖。"],
       "acceptable_alternatives":["SQL 更新使用 WHERE id 与 revision 的条件并检查受影响行数。"],
       "common_errors":["先在读事务检查一次，之后不带版本条件直接写。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["concurrency","revision"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["http-semantics"]
+      "applicable_dimensions":["correctness","depth"], "tags":["concurrency","revision","乐观锁","并发修订","If-Match"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["http-semantics-r2"]
     },
     {
-      "id":"backend-page-cursor", "stable_faiss_id":309, "revision":1, "dimension":"backend", "difficulty":"applied",
+      "id":"backend-page-cursor", "stable_faiss_id":309, "revision":2, "dimension":"backend", "difficulty":"applied",
       "content":"历史列表按时间倒序，多个会话可能时间相同。游标应如何设计才能从上一页末尾准确继续？",
       "objective":"在游标分页中保证稳定的全序和边界。",
       "answer_points":["按时间与唯一 ID 的组合排序并记录两个值，用独占的组合边界过滤下一页。","查询使用相同排序规则与方向，可为组合字段建立索引。"],
       "acceptable_alternatives":["写出时间更早，或时间相同但 ID 更小的等价条件。"],
       "common_errors":["只在游标保存时间并忽略同秒创建的记录。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["pagination","cursor"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["sqlite-rowvalue"]
+      "applicable_dimensions":["correctness","depth"], "tags":["pagination","cursor","游标分页","复合排序"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["sqlite-rowvalue-r2"]
     },
     {
-      "id":"backend-unique-request", "stable_faiss_id":310, "revision":1, "dimension":"backend", "difficulty":"applied",
+      "id":"backend-unique-request", "stable_faiss_id":310, "revision":2, "dimension":"backend", "difficulty":"applied",
       "content":"同一个提交键因网络重试抵达两次，有时第二次内容还不同。数据库怎么判断能否复用？",
       "objective":"以唯一约束和请求指纹识别重试或冲突。",
       "answer_points":["唯一键覆盖业务域与请求标识，事务内保存请求摘要和结果定位。","同摘要返回原回执，不同摘要返回冲突；避免先查再插无约束。"],
       "acceptable_alternatives":["通过 UPSERT 的冲突分支和后续摘要比较实现。"],
       "common_errors":["无条件用 UPSERT 把原请求结果改成后到版本。"],
-      "applicable_dimensions":["correctness","depth"], "tags":["receipt","transaction"],
-      "status":"verified", "checked_at":"2026-11-22", "source_refs":["sqlite-upsert","http-semantics"]
+      "applicable_dimensions":["correctness","depth"], "tags":["receipt","transaction","幂等键","请求摘要"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["sqlite-upsert-r2","http-semantics-r2"]
+    },
+    {
+      "id":"agent-dify-thread", "stable_faiss_id":112, "revision":1, "dimension":"agent", "difficulty":"basic",
+      "content":"同一位顾客连续问两次订单进度，Dify 聊天接口怎样把第二次提问接到原会话？",
+      "objective":"区分终端用户身份和会话连续性",
+      "answer_points":["首轮省略或置空 conversation_id，保存服务返回的会话标识。","后续请求沿用同一 user 并传回对应 conversation_id，另开会话时不沿用。"],
+      "acceptable_alternatives":["用用户和业务会话组成键，映射到服务端会话标识。"],
+      "common_errors":["用上一条 message_id 当作会话标识。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["Dify 多轮对话","conversation_id","客服续聊"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["dify-chat"]
+    },
+    {
+      "id":"agent-dify-events", "stable_faiss_id":113, "revision":1, "dimension":"agent", "difficulty":"basic",
+      "content":"客服界面接收 Dify 的流式回复时，怎样从事件里提取可显示的文本，避免把保活信号也显示出来？",
+      "objective":"按 SSE 帧和事件种类消费聊天增量",
+      "answer_points":["按事件边界处理 data 行中的 JSON，忽略心跳及空行。","按应用类型读取 message 或 agent_message 的文本增量，将结束和错误事件分开处理。"],
+      "acceptable_alternatives":["使用合规的 SSE 解析器分发事件。"],
+      "common_errors":["将每个网络分片都当作完整 JSON 或正文。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["SSE","流式响应","心跳"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["dify-sse"]
+    },
+    {
+      "id":"agent-stream-state", "stable_faiss_id":114, "revision":1, "dimension":"agent", "difficulty":"basic",
+      "content":"LangGraph 调试面板只想显示本步改了哪些字段，和每步显示完整状态分别选哪种流模式？",
+      "objective":"识别节点增量与状态快照的区别",
+      "answer_points":["updates 返回节点更新，可区分更新来源。","values 给出每一步后的完整状态，不能直接当作本步差量。"],
+      "acceptable_alternatives":["说明同时订阅两种模式并按类别处理。"],
+      "common_errors":["把 updates 理解成模型逐字输出。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["LangGraph","updates","values"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lg-stream"]
+    },
+    {
+      "id":"agent-memory-store", "stable_faiss_id":115, "revision":1, "dimension":"agent", "difficulty":"basic",
+      "content":"客服助手换一个聊天窗口后仍需记住用户的语言偏好，当前对话历史和跨会话偏好应怎样存放？",
+      "objective":"划分线程状态与长期用户记忆的存储范围",
+      "answer_points":["当前对话可随线程状态由 checkpointer 保存。","跨线程偏好用 Store 等持久层按用户命名空间保存，使用时按身份读取。"],
+      "acceptable_alternatives":["将偏好存到按账号隔离的外部用户表。"],
+      "common_errors":["让所有用户共用一个对话线程。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["长期记忆","Store","短期记忆"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lg-memory"]
+    },
+    {
+      "id":"agent-route", "stable_faiss_id":116, "revision":1, "dimension":"agent", "difficulty":"basic",
+      "content":"图中分类节点结束后，如何让咨询进入答疑节点，其他请求直接结束？",
+      "objective":"用条件边选择后继节点或终点",
+      "answer_points":["从分类节点注册条件边，路由函数读取分类结果。","返回节点名或映射键，结束分支对应 END。"],
+      "acceptable_alternatives":["在节点里返回 Command 选择目标且避免叠加固定边。"],
+      "common_errors":["为两个去向各加一条固定边就能二选一。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["条件边","路由","END"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lg-graph"]
+    },
+    {
+      "id":"agent-dynamic-send", "stable_faiss_id":117, "revision":1, "dimension":"agent", "difficulty":"applied",
+      "content":"每次请求含不定数量的附件，如何让 LangGraph 为每份附件启动同一个分析节点且只传该份输入？",
+      "objective":"按运行时数据动态派发自定义节点输入",
+      "answer_points":["在条件路由中遍历附件，为每份创建指向分析节点的 Send。","每个 Send 携带单份独立状态，合并时保留附件标识并明确结果聚合规则。"],
+      "acceptable_alternatives":["说明将任务批次拆分派发再按标识归并。"],
+      "common_errors":["只返回重复的节点名称就能传入不同附件。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["Send","map-reduce","动态扇出"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lg-graph"]
+    },
+    {
+      "id":"agent-command-edge", "stable_faiss_id":118, "revision":1, "dimension":"agent", "difficulty":"applied",
+      "content":"一个节点已经连向归档，又返回 Command 跳到人工核对，结果两个节点都执行了。如何解释并修正？",
+      "objective":"判断动态图路由与静态边的叠加行为",
+      "answer_points":["Command 的 goto 增加动态路径，原静态边仍然生效。","若要求互斥，去掉冲突静态边，用单一路由机制决定下一步。"],
+      "acceptable_alternatives":["改成一组互斥的条件边并测试两种走向。"],
+      "common_errors":["假设 goto 会覆盖原有固定边。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["Command","goto","静态边"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lg-graph"]
+    },
+    {
+      "id":"agent-loop-limit", "stable_faiss_id":119, "revision":1, "dimension":"agent", "difficulty":"applied",
+      "content":"检索改写循环在 LangGraph 中触发 GraphRecursionError。怎样分辨流程没收敛还是执行步数预算不够？",
+      "objective":"核对循环终止逻辑与图执行步数限制",
+      "answer_points":["检查各轮状态是否推进、退出条件是否可达，限制重写次数并准备降级。","限制计的是图的超级步，确需更长的有界流程再调整 recursion_limit。"],
+      "acceptable_alternatives":["使用剩余步数决定是否提前返回已有结果。"],
+      "common_errors":["只调大 Python 调用栈深度。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["GraphRecursionError","循环终止","recursion_limit"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lg-graph"]
+    },
+    {
+      "id":"agent-stream-node", "stable_faiss_id":120, "revision":1, "dimension":"agent", "difficulty":"applied",
+      "content":"图中规划器和答复器都调用模型，界面只应展示答复器的逐段输出。如何避免混入规划器内容？",
+      "objective":"从多节点模型流中筛选指定来源",
+      "answer_points":["订阅 messages 模式，区分消息块和元数据。","按元数据中的 langgraph_node 筛选目标节点，仅转发其允许展示的文本块。"],
+      "acceptable_alternatives":["为模型调用设置独立标签后按标签筛选。"],
+      "common_errors":["拼接所有模型块，依赖出现顺序判断来源。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["messages","langgraph_node","令牌流"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lg-stream"]
+    },
+    {
+      "id":"agent-chatflow-reconnect", "stable_faiss_id":121, "revision":1, "dimension":"agent", "difficulty":"applied",
+      "content":"Dify Chatflow 运行期间连接中断，重连只能看到后半段回复。如何找回对应消息的完整答案？",
+      "objective":"区分工作流事件重连与最终聊天消息读取",
+      "answer_points":["用原 workflow_run_id 和同一 user 重新订阅运行事件，跟踪到完成。","按原 conversation_id 查询消息历史，按 message_id 定位最终答案，避免盲目拼接或重新发起。"],
+      "acceptable_alternatives":["运行已完成时直接核对原会话历史中的目标消息。"],
+      "common_errors":["把重连收到的后半段直接当完整回复。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["Chatflow","workflow_run_id","断流恢复"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["dify-flow"]
+    },
+    {
+      "id":"rag-asymmetric", "stable_faiss_id":212, "revision":1, "dimension":"rag", "difficulty":"basic",
+      "content":"在 Sentence Transformers 中，用一句客户提问检索长篇说明，编码两端时怎样处理任务角色？",
+      "objective":"区分短查询与长文档的非对称编码",
+      "answer_points":["适配非对称任务的模型可分别使用 encode_query 和 encode_document。","遵循模型的提示词或路由配置，没有相关差异的模型两端可能等价。"],
+      "acceptable_alternatives":["按模型说明用相应查询和文档提示分别编码。"],
+      "common_errors":["所有模型都必须对两端加相同指令。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["非对称检索","encode_query","encode_document"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["sbert-query"]
+    },
+    {
+      "id":"rag-retrieval-policy", "stable_faiss_id":213, "revision":1, "dimension":"rag", "difficulty":"basic",
+      "content":"客服系统每轮都先查知识库，与把查库作为智能体可选工具相比，检索时机如何决定？",
+      "objective":"比较固定检索和智能体自主调用检索的差异",
+      "answer_points":["两步式在生成前按固定流程取证，路径和调用量更易预测。","工具式让模型按需要选择是否及何时检索，可能跳过或多次查询，需要限制开销。"],
+      "acceptable_alternatives":["说明通过预先路由选择固定或工具式分支。"],
+      "common_errors":["给智能体注册知识库就能保证每次都会查库。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["两步检索","Agentic RAG","检索决策"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["lc-deep-retrieval-r2"]
+    },
+    {
+      "id":"rag-hub-revision", "stable_faiss_id":214, "revision":1, "dimension":"rag", "difficulty":"basic",
+      "content":"两台机器从 Hugging Face Hub 拉同名模型，怎样确保下载到同一个可复现的仓库版本？",
+      "objective":"固定模型制品与下载修订",
+      "answer_points":["指定相同仓库和完整提交哈希作为 revision，不依赖可移动的分支。","模型权重、分词器和配置应来自相同快照，可保存文件哈希供核对。"],
+      "acceptable_alternatives":["用固定 revision 下载整份快照并离线分发校验。"],
+      "common_errors":["只保存模型名和 main 分支。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["Hugging Face","revision","模型快照"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["hf-download"]
+    },
+    {
+      "id":"rag-flat-cost", "stable_faiss_id":215, "revision":1, "dimension":"rag", "difficulty":"basic",
+      "content":"有十万条 512 维 float32 向量，FAISS 的普通 Flat 索引仅保存向量本体约需多少空间，检索时怎样找邻居？",
+      "objective":"估算穷举向量搜索的存储与计算代价",
+      "answer_points":["每条约 512 乘 4 字节，合计 204800000 字节，约 195.3 MiB，不含额外结构。","逐条比较候选并选最近结果，给定度量下为精确搜索，代价随规模增加。"],
+      "acceptable_alternatives":["以十进制表示为约 204.8 MB。"],
+      "common_errors":["把维数直接当成字节数。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["IndexFlat","精确搜索","内存估算"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-indexes-r2"]
+    },
+    {
+      "id":"rag-rerank", "stable_faiss_id":216, "revision":1, "dimension":"rag", "difficulty":"basic",
+      "content":"为什么常用双编码器先找候选，再让 CrossEncoder 对少量候选重新打分？",
+      "objective":"区分召回与成对重排的能力和成本",
+      "answer_points":["文档向量可离线预计算，用双编码器快速召回。","交叉编码器联合处理查询和文档，逐对计算较贵，重排无法补回候选外的文档。"],
+      "acceptable_alternatives":["说明小语料可直接逐对打分并衡量时延。"],
+      "common_errors":["认为重排模型能从库里自动找回漏召回项。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["CrossEncoder","重排","双编码器"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["sbert-rank"]
+    },
+    {
+      "id":"rag-ivf-probe", "stable_faiss_id":217, "revision":1, "dimension":"rag", "difficulty":"applied",
+      "content":"FAISS 的 IVFFlat 比全量扫描漏掉部分近邻，怎样用相同查询验证是否因为搜索范围过小？",
+      "objective":"调整倒排列表探测数并验证召回和耗时",
+      "answer_points":["固定向量与度量，以 Flat 结果作参照，逐步提高 nprobe，记录召回率与延迟。","在无额外扫描上限时探测全部列表可穷举 IVFFlat，注意并列分数，压缩索引未必等价。"],
+      "acceptable_alternatives":["说明查看列表覆盖率并固定其他搜索参数对照。"],
+      "common_errors":["只放大返回条数就等价于多探测列表。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["IVFFlat","nprobe","nlist"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-faq"]
+    },
+    {
+      "id":"rag-diversify", "stable_faiss_id":218, "revision":1, "dimension":"rag", "difficulty":"applied",
+      "content":"知识库中同一公告被多个站点转载，前几名被相似段落占满。怎样改善结果多样性并保留出处？",
+      "objective":"处理向量近重复与有效证据覆盖",
+      "answer_points":["入库前用规范化内容标识合并重复项，保留原始来源映射。","召回更多候选后按内容或相似度去重，保留版本差异，核对有效来源覆盖与误合并。"],
+      "acceptable_alternatives":["按来源分组限制每组条数并评估多样性。"],
+      "common_errors":["直接丢掉来源或只删除相同向量 ID。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["近重复","来源多样性","结果去重"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-faq"]
+    },
+    {
+      "id":"rag-batch-throughput", "stable_faiss_id":219, "revision":1, "dimension":"rag", "difficulty":"applied",
+      "content":"离线对十万条问题逐条调用 FAISS 搜索很慢，如何判断改成小批处理是否划算？",
+      "objective":"用批量搜索提高向量计算吞吐并测量开销",
+      "answer_points":["把查询向量按行组成矩阵，利用批量距离计算和并行能力。","固定索引、线程和查询集比较每秒处理量、内存及单请求等待时间，校验返回结果。"],
+      "acceptable_alternatives":["逐步增加批大小找吞吐和排队时间的平衡点。"],
+      "common_errors":["认为吞吐增加必然降低线上每个请求延迟。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["批量查询","吞吐","尾延迟"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-faq"]
+    },
+    {
+      "id":"rag-l2-cutoff", "stable_faiss_id":220, "revision":1, "dimension":"rag", "difficulty":"applied",
+      "content":"库向量和查询都已单位化，产品要求余弦相似度至少 0.8。换成 FAISS IndexFlatL2 后，返回值应怎样过滤？",
+      "objective":"换算归一化向量的距离阈值与排序方向",
+      "answer_points":["返回的是平方欧氏距离，单位向量满足 d=2−2cos。","阈值换成 d 不大于 0.4，按距离从小到大排序，边界注意浮点误差。"],
+      "acceptable_alternatives":["先用 1−d/2 还原相似度再过滤。"],
+      "common_errors":["将返回的平方距离再次平方或按降序排列。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["平方距离","IndexFlatL2","阈值"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-distance"]
+    },
+    {
+      "id":"rag-ivf-train", "stable_faiss_id":221, "revision":1, "dimension":"rag", "difficulty":"applied",
+      "content":"新建 FAISS IndexIVFFlat 后直接 add 失败，如何检查初始化步骤并正确加载数据？",
+      "objective":"区分训练倒排分区与添加待检索向量",
+      "answer_points":["检查 is_trained，先用维度匹配的代表性样本训练粗量化器的分区。","训练完成后再 add 待检索向量并核对 ntotal，训练样本不会自动成为库记录。"],
+      "acceptable_alternatives":["说明加载已训练且适配当前数据的空索引再添加。"],
+      "common_errors":["认为 train 已经把训练向量作为检索记录写入。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["IVF","train","聚类中心"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["faiss-train"]
+    },
+    {
+      "id":"backend-http-status", "stable_faiss_id":312, "revision":1, "dimension":"backend", "difficulty":"basic",
+      "content":"Requests 调用客服接口，响应体能解析成字典，为什么仍可能是一次失败请求？",
+      "objective":"分开判断 HTTP 成功、正文解析和业务状态",
+      "answer_points":["错误状态码也能携带合法 JSON，解析成功不表示请求成功。","按预期状态码或 raise_for_status 检查 HTTP 错误，另检查业务字段和解析异常。"],
+      "acceptable_alternatives":["显式匹配允许的状态码并安全读取错误详情。"],
+      "common_errors":["只调用 response.json 就宣布成功。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["HTTPError","raise_for_status","错误响应"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["req-quick"]
+    },
+    {
+      "id":"backend-timeout", "stable_faiss_id":313, "revision":1, "dimension":"backend", "difficulty":"basic",
+      "content":"Requests 设置 timeout=(2, 5) 后请求能否持续超过七秒？请解释两个数的含义。",
+      "objective":"区分连接超时、读取等待和端到端时限",
+      "answer_points":["前者限制建立连接时的等待，后者限制相邻读取数据之间的等待。","持续陆续收到数据时总时长可能更长，硬性总时限需额外机制。"],
+      "acceptable_alternatives":["说明多地址连接或重试也会延长总耗时。"],
+      "common_errors":["把两项简单相加当作总截止时间。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["连接超时","读取超时","timeout"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["req-advanced"]
+    },
+    {
+      "id":"backend-session-pool", "stable_faiss_id":314, "revision":1, "dimension":"backend", "difficulty":"basic",
+      "content":"同一进程连续访问同一 HTTP 服务，使用 requests.Session 能复用哪些资源或状态？",
+      "objective":"识别客户端连接池和跨请求状态的范围",
+      "answer_points":["会话可借助连接池复用符合条件的底层连接。","会话可保存 Cookie 和默认参数，应隔离不同用户的状态并关闭会话。"],
+      "acceptable_alternatives":["说明用上下文管理器管理客户端会话生命周期。"],
+      "common_errors":["保证所有请求共用同一条 TCP 连接。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["Requests Session","连接复用","Cookie"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["req-advanced"]
+    },
+    {
+      "id":"backend-request-json", "stable_faiss_id":315, "revision":1, "dimension":"backend", "difficulty":"basic",
+      "content":"接口要求 JSON 请求体。用 Requests 传字典时，json 参数和 data 参数的默认行为有何区别？",
+      "objective":"判断请求体编码和媒体类型",
+      "answer_points":["单独传 json 参数会序列化对象并在未覆盖时设置 JSON 内容类型。","传字典给 data 通常编码为表单，手动传 JSON 字符串需处理相应请求头。"],
+      "acceptable_alternatives":["显式序列化并设置正确 Content-Type。"],
+      "common_errors":["把 Python 字典传给 data 就认为发送的是 JSON。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["json参数","data参数","Content-Type"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["req-quick"]
+    },
+    {
+      "id":"backend-upload-buffer", "stable_faiss_id":316, "revision":1, "dimension":"backend", "difficulty":"basic",
+      "content":"FastAPI 上传 PDF 时，声明 bytes 参数和使用 UploadFile 在内存使用上有什么差异？",
+      "objective":"比较完整读入与临时文件缓冲",
+      "answer_points":["bytes 方式把文件内容完整读到内存。","UploadFile 采用可转存磁盘的临时文件，可分块读取，仍需实施大小限制。"],
+      "acceptable_alternatives":["说明直接把其 file 交给支持文件对象的解析器。"],
+      "common_errors":["使用 UploadFile 就可以不设限制并一次性读完。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["UploadFile","文件上传","缓冲"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["fast-upload"]
+    },
+    {
+      "id":"backend-stream-close", "stable_faiss_id":317, "revision":1, "dimension":"backend", "difficulty":"applied",
+      "content":"批量下载只检查每个响应的前几行，使用 Requests 流式读取后连接池逐渐耗尽。怎样定位和处理？",
+      "objective":"管理未完整消费的 HTTP 响应生命周期",
+      "answer_points":["流式响应未读完也未关闭会占用连接资源，检查提前退出与异常路径。","使用 with 管理响应或在 finally 关闭，完整消费有利于连接复用。"],
+      "acceptable_alternatives":["说明仅需元信息时可在接口支持下换用 HEAD。"],
+      "common_errors":["只增加连接池上限而保留未关闭的响应。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["stream=True","Response.close","连接池耗尽"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["req-advanced"]
+    },
+    {
+      "id":"backend-queue-join", "stable_faiss_id":318, "revision":1, "dimension":"backend", "difficulty":"applied",
+      "content":"Python 线程队列已显示为空，主线程仍卡在 join，怎样检查消费者实现？",
+      "objective":"辨别出队与任务完成计数",
+      "answer_points":["join 等待未完成任务计数清零，队列空只能说明没有待取项。","每次成功 get 后处理完毕要配对一次 task_done，异常分支也要处理并单独登记失败。"],
+      "acceptable_alternatives":["通过 finally 配对并测试异常和停止哨兵。"],
+      "common_errors":["在每次轮询时无条件调用 task_done。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["Queue.join","task_done","消费者"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["py-queue"]
+    },
+    {
+      "id":"backend-log-duplicate", "stable_faiss_id":319, "revision":1, "dimension":"backend", "difficulty":"applied",
+      "content":"子模块只调用一次 logger.info，日志文件却出现两条相同记录。怎样沿日志层次排查？",
+      "objective":"理解记录传播与重复处理器",
+      "answer_points":["检查当前记录器和祖先是否都挂了写同一目标的处理器，以及初始化是否重复添加。","集中在合适的祖先处理，或由子记录器独立处理并关闭传播。"],
+      "acceptable_alternatives":["用最小调用确认每个输出目标只收到一次记录。"],
+      "common_errors":["仅修改日志等级来消除重复。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["logging","Handler","propagate"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["py-logging"]
+    },
+    {
+      "id":"backend-mock-target", "stable_faiss_id":320, "revision":1, "dimension":"backend", "difficulty":"applied",
+      "content":"模块 b 用 from a import call 引入外部调用。测试替换 a.call 后仍发出真实请求，应怎样修正测试？",
+      "objective":"按被测代码运行时查找名称的位置替换依赖",
+      "answer_points":["导入后 b 持有自己的名称绑定，后来替换 a.call 通常不改变 b.call。","在 b 已导入后替换 b.call，并断言替身收到预期参数，限制替换作用域。"],
+      "acceptable_alternatives":["改为显式注入客户端并使用测试替身。"],
+      "common_errors":["认为必须在函数最初定义处进行替换。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["unittest.mock","patch","依赖替换"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["py-mock"]
+    },
+    {
+      "id":"backend-background-durable", "stable_faiss_id":321, "revision":1, "dimension":"backend", "difficulty":"applied",
+      "content":"FastAPI 在返回接收回执后用 BackgroundTasks 生成耗时报告。服务重启时，怎样保证任务仍可恢复？",
+      "objective":"区分进程内后台工作与可恢复任务",
+      "answer_points":["进程内响应后任务没有跨进程持久执行保证，返回成功不等于生成完成。","先可靠保存任务状态再回执，通过持久队列或工作进程恢复未完成任务，处理重复执行。"],
+      "acceptable_alternatives":["采用数据库任务表和幂等领取、超时回收机制。"],
+      "common_errors":["认为返回 202 就会由框架自动重跑。"],
+      "applicable_dimensions":["correctness","depth"], "tags":["BackgroundTasks","持久任务","进程退出"],
+      "status":"verified", "checked_at":"2026-12-14", "source_refs":["fast-bg"]
     }
   ]
 }
