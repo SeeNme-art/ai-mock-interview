@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     # ---------- 可观测 ----------
     observe_db: Path = BASE_DIR / "data" / "observe.db"
     observe_ui: bool = True
+    retention_days: int = Field(default=7, ge=1, le=365)
     # 兼容旧环境变量，但 P0 不开放正文调试；true 会明确拒绝启动。
     observe_store_io: bool = False
     observe_flush_size: int = Field(default=50, ge=1)          # 攒够多少条写一次

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import sys
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
@@ -24,6 +25,7 @@ from app.observability.viewer.routes import router as observe_router
 from app.web.api import business_api, register_errors
 from app.web.workspace import Workspace
 from app.services.recovery import workspace_lifetime
+from app.services.retention import periodic_sweep, sweep
 from app.web.pages import assets, pages
 
 
@@ -40,7 +42,13 @@ def create_app() -> FastAPI:
                   python=sys.version.split()[0], version=__version__)
         try:
             with workspace_lifetime(workspace.db):
-                yield
+                await asyncio.to_thread(sweep, settings, workspace.db)
+                maintenance = asyncio.create_task(periodic_sweep(settings, workspace.db))
+                try:
+                    yield
+                finally:
+                    maintenance.cancel()
+                    await asyncio.gather(maintenance, return_exceptions=True)
         finally:
             # 退出前把写队列刷干净，否则最后几条 span 会丢
             log_event("app.stop")

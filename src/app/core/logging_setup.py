@@ -96,6 +96,21 @@ class ConsoleFormatter(logging.Formatter):
         return line
 
 
+class DailySizeHandler(RotatingFileHandler):
+    """Also close low-volume logs on the first record of a new UTC day."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.day = int(Path(self.baseFilename).stat().st_mtime // 86400)
+
+    def shouldRollover(self, record):
+        day = int(record.created // 86400)
+        if day > self.day:
+            self.day = day
+            return True
+        return super().shouldRollover(record)
+
+
 def setup_logging(level: str = "INFO", log_dir: Path | None = None) -> None:
     """初始化根 logger：控制台 + 轮转文件。重复调用安全（幂等）。"""
     root = logging.getLogger()
@@ -111,7 +126,7 @@ def setup_logging(level: str = "INFO", log_dir: Path | None = None) -> None:
 
     if log_dir is not None:
         log_dir.mkdir(parents=True, exist_ok=True)
-        file_handler = RotatingFileHandler(
+        file_handler = DailySizeHandler(
             filename=log_dir / "app.jsonl",
             maxBytes=10 * 1024 * 1024,
             backupCount=5,
