@@ -189,6 +189,8 @@ class Workspace:
 
             current = self.state(session_id)
             pending = current["resume"]
+            if pending and pending["reason"] == "recovery_required":
+                return
             if not pending or pending["operation_id"] != operation_id:
                 # Preserve the workflow's checks on replays without recording a new run.
                 resume_interview(self.db, self.bank, session_id, operation_id=operation_id)

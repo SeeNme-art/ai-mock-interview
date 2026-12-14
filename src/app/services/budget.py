@@ -167,6 +167,10 @@ def _reserve_call(path: Path, session_id: str, operation_id: str, step_key: str,
         previous = db.execute("""SELECT attempt_no,status,role FROM call_attempt WHERE operation_id=? AND step_key=?
                                  ORDER BY attempt_no DESC LIMIT 1""", (operation_id, step_key)).fetchone()
         if previous is not None and attempt_no <= previous["attempt_no"]:
+            if (role in {"evaluate", "probe"} and attempt_no == previous["attempt_no"] == 1
+                    and previous["status"] != "reserved" and previous["role"] == role
+                    and json.loads(operation["safe_request_json"]).get("recovered")):
+                raise SessionError("RECOVERED_ATTEMPT", "恢复时已存在上一次尝试")
             raise SessionError("CALL_ALREADY_RECORDED", "该次模型调用已登记")
         if attempt_no == 2 and (previous is None or previous["status"] == "reserved" or previous["role"] != role):
             raise SessionError("ILLEGAL_ACTION", "只有同职责的上一次尝试已结束才可再次调用")

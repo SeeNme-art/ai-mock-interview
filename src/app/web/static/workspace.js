@@ -222,7 +222,13 @@ async function interviewPage() {
     const idleQuestion = failed ? "题目暂未加载" : "当前题已处理";
     byId("question").textContent = !failed && turn?.state === "processing" ? "正在处理已保存的回答" :
       turn?.question ?? (working ? "正在准备题目" : idleQuestion);
-    failure.hidden = !failed;
+    const interrupted = working?.reason === "recovery_required";
+    failure.hidden = !failed && !interrupted;
+    if (interrupted) {
+      failure.textContent = working.usage_unknown
+        ? "进度已保存，云端用量未确认，额度仍预留。继续可能再次计费。"
+        : "服务曾中断，进度已保存。点击继续恢复任务。";
+    }
     if (failed) {
       if (turn) {
         failure.textContent = "本题处理失败。你可以跳过整题或结束面试。";
@@ -247,7 +253,7 @@ async function interviewPage() {
   async function refresh() { render(await api(base + "/state")); }
   async function settle() {
     await refresh();
-    for (let count = 0; count < 60 && state.phase === "ACTIVE" && state.resume; count++) {
+    for (let count = 0; count < 60 && state.phase === "ACTIVE" && state.resume && state.resume.reason !== "recovery_required"; count++) {
       await new Promise(resolve => setTimeout(resolve, 500));
       await refresh();
     }

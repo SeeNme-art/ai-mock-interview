@@ -111,6 +111,11 @@ def _resume_view(db: sqlite3.Connection, session: sqlite3.Row, operation: sqlite
     if session["phase"] != ("FINISHED" if kind == "finalize" else "ACTIVE"):
         return None
     target = {"operation_id": operation["operation_id"], "kind": kind}
+    if status == "recovery_required":
+        unknown = version >= 6 and db.execute(
+            "SELECT 1 FROM call_attempt WHERE operation_id=? AND status='usage_unknown'", (operation["operation_id"],)
+        ).fetchone() is not None
+        return {**target, "reason": status, "usage_unknown": unknown}
     if status == "queued":
         return {**target, "reason": "queued"}
     if kind == "finalize" and status == "succeeded":

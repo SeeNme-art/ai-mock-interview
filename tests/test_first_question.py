@@ -214,6 +214,10 @@ class FirstQuestionTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "after commit"):
                 self.run_graph(session, operation)
         saved = read_state(self.db, session)
+        with closing(connect(self.db.with_suffix(".checkpoints.db"), readonly=True)) as store:
+            self.assertGreater(store.execute("SELECT count(*) FROM checkpoints").fetchone()[0], 0)
+            self.assertNotIn(b"simulated interruption", b"".join(
+                row[0] for row in store.execute("SELECT value FROM writes") if row[0]))
         replayed = self.run_graph(session, operation)
         self.assertEqual(replayed["exchange_id"], saved["current"]["exchange_id"])
         self.assertEqual(self.counts(), (1, 1, 1))

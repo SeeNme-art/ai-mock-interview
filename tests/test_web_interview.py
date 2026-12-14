@@ -148,6 +148,22 @@ class WebInterviewTests(unittest.TestCase):
                             body={"expected_revision": new["revision"], "choices": {}}, status=202)
         return session, plan["revision"], confirmed
 
+    def test_restart_waits_for_explicit_resume_even_when_start_is_replayed(self):
+        from app.services.recovery import scan_interrupted
+        session, revision, _ = self.configured()
+        base = f"/sessions/{session}"
+        body = {"expected_revision": revision}
+        with patch("app.web.workspace.Workspace.process"):
+            self.request("POST", base + "/start", key="interrupted", status=202, body=body)
+        self.assertEqual(scan_interrupted(self.root / "interviews.db"), 1)
+        self.request("POST", base + "/start", key="interrupted", status=202, body=body)
+        state = self.request("GET", base + "/state")
+        self.assertEqual(state["resume"]["reason"], "recovery_required")
+        self.assertIsNone(state["current"])
+        self.request("POST", base + "/resume", key="resume", status=202, body={
+            "operation_id": state["resume"]["operation_id"], "expected_revision": state["revision"]})
+        self.assertEqual(self.request("GET", base + "/state")["current"]["seq"], 1)
+
     def test_existing_bank_upgrades_and_respects_five_and_eight_question_capacity(self):
         path = self.root / "question_bank.db"
         bank = read_seed(ROOT / "data/seeds/knowledge_questions.json")
@@ -533,6 +549,9 @@ class WebInterviewTests(unittest.TestCase):
         path = self.root / "interviews.db"
         for status in ("running", "recovery_required", "succeeded", "failed", "cancelled"):
             with self.subTest(status=status):
+                # Each case starts queued. An explicit recovery now advances the revision.
+                with closing(connect(path)) as db, db:
+                    db.execute("UPDATE operation SET status='queued' WHERE id=?", (operation,))
                 def transition_then_fail(*args, **kwargs):
                     with closing(connect(path)) as db, db:
                         db.execute("UPDATE operation SET status=?,error_code=?,updated_at=? WHERE id=?",
@@ -668,6 +687,10 @@ class WebInterviewTests(unittest.TestCase):
         self.request("POST", f"/deletions/{job['job_id']}/retry", key="retry", status=202)
         self.assertEqual(self.request("GET", f"/deletions/{job['job_id']}")["status"], "completed")
         self.assertFalse(list(self.root.glob("interviews.before-*.db")))
+        with closing(connect(self.root / "interviews.checkpoints.db", readonly=True)) as store:
+            for table in ("checkpoints", "writes"):
+                self.assertEqual(store.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
+            self.assertEqual(store.execute("SELECT count(*) FROM deleted_thread").fetchone()[0], 1)
         with closing(connect(self.settings.observe_db, readonly=True)) as store:
             self.assertEqual([row[0] for row in store.execute("SELECT id FROM trace")], ["other"])
         with closing(connect(self.root / "interviews.db", readonly=True)) as store:

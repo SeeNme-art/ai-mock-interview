@@ -25,6 +25,7 @@ from app.services.finalization import accept_abort
 from app.services.first_question import accept_start, read_state
 from app.services.materials import ConfirmationConflict, DraftExpired, TEXT_LIMIT, confirm_material
 from app.services.planning import rebuild_plan, show_plan
+from app.services.recovery import authorize_resume
 from app.services.reports import generate_report, read_report
 from app.web.workspace import Workspace
 from app.web import library
@@ -250,6 +251,10 @@ def business_api(workspace: Workspace, observe: Path) -> APIRouter:
         operation = current["operation"]
         if operation is None or operation["operation_id"] != body.operation_id:
             raise SessionError("ILLEGAL_ACTION", "操作已变化，请读取当前进度")
+        if operation["status"] == "recovery_required":
+            if workspace.preferences(session_id)["cloud_assistance"] and not workspace.cloud_enabled:
+                raise SessionError("CONFIGURATION_ERROR", "请在实验工作台继续这场面试")
+            authorize_resume(workspace.db, session_id, body.operation_id, body.expected_revision)
         return schedule(tasks, session_id, body.operation_id)
 
     @router.get("/operations/{operation_id}")

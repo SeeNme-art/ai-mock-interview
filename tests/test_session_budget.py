@@ -55,6 +55,36 @@ class SessionBudgetTests(unittest.TestCase):
                                 state["revision"], "answer-" + session, BODY)
         return session, receipt["operation_id"]
 
+    def test_restart_marks_unknown_preserves_reserve_and_requires_one_explicit_resume(self):
+        from app.services.budget import _reserve_call
+        from app.services.recovery import authorize_resume, scan_interrupted, workspace_lifetime
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from reconcile_usage import reconcile
+
+        self.configure()
+        call = _reserve_call(self.db, self.session, self.operation, "decide_follow_up", 1,
+                             role="probe", price=PRICE, estimated_input_tokens=100, max_output_tokens=50)
+        with workspace_lifetime(self.db):
+            self.assertEqual(scan_interrupted(self.db), 0)
+            state = read_state(self.db, self.session)
+            self.assertEqual(state["resume"]["reason"], "recovery_required")
+            self.assertTrue(state["resume"]["usage_unknown"])
+            self.assertEqual(read_budget(self.db, self.session)["reserved_nanos"], 2000)
+            authorize_resume(self.db, self.session, self.operation, state["revision"])
+            with self.assertRaises(SessionError):
+                authorize_resume(self.db, self.session, self.operation, state["revision"])
+            with workspace_lifetime(self.db):
+                self.assertEqual(read_state(self.db, self.session)["resume"]["reason"], "queued")
+            with self.assertRaises(SessionError) as err:
+                self.invoke(Mock())
+            self.assertEqual(err.exception.code, "RECOVERED_ATTEMPT")
+            self.invoke(lambda limit: ("ok", SAMPLE_USAGE), number=2)
+        self.assertEqual(reconcile(self.db, self.session)[0]["id"], call)
+        self.assertEqual(reconcile(self.db, self.session, call, [60, 20, 30]), [])
+        self.assertEqual(read_budget(self.db, self.session)["reserved_nanos"], 0)
+        with self.assertRaises(ValueError):
+            reconcile(self.db, self.session, call, [0, 0, 0])
+
     def configure(self, limit=10_000, reserve=0):
         return configure_budget(self.db, self.session, hard_limit_nanos=limit, closing_reserve_nanos=reserve)
 

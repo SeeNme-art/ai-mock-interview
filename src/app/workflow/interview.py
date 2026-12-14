@@ -15,6 +15,7 @@ from app.services.first_question import prepare_first_question, read_state
 from app.services.model_steps import PROMPT_VERSION, InterviewModel
 from app.services.probing import DemoProposer, process_answer
 from app.services.reports import generate_report
+from app.workflow.checkpoints import invoke_graph
 
 
 InterviewCommand = Literal["start", "answer", "evaluate_answer", "advance", "skip", "finalize"]
@@ -71,7 +72,7 @@ def _run_interview(path: Path, initial: InterviewState, command: InterviewComman
     builder.add_edge(ADVANCE_STEP, END)
     builder.add_edge(FINALIZE, END)
     with tracing_context(enabled=False):
-        return builder.compile().invoke(initial)
+        return invoke_graph(builder, path, initial)
 
 
 def _run_operation(path: Path, session_id: str, operation_id: str, kind: InterviewCommand, *,
@@ -135,6 +136,9 @@ def resume_interview(path: Path, bank: Path, session_id: str, *, expected_revisi
     target = state["resume"]
     if target is None:
         return state
+    if target["reason"] == "recovery_required":
+        from app.services.recovery import authorize_resume
+        authorize_resume(path, session_id, target["operation_id"], revision)
     if target["reason"] == "report_pending":
         generate_report(path, session_id)
     else:

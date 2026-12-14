@@ -23,6 +23,7 @@ from app.core.tracing import init_tracing, shutdown_tracing
 from app.observability.viewer.routes import router as observe_router
 from app.web.api import business_api, register_errors
 from app.web.workspace import Workspace
+from app.services.recovery import workspace_lifetime
 from app.web.pages import assets, pages
 
 
@@ -38,7 +39,8 @@ def create_app() -> FastAPI:
         log_event("app.start", env=settings.env,
                   python=sys.version.split()[0], version=__version__)
         try:
-            yield
+            with workspace_lifetime(workspace.db):
+                yield
         finally:
             # 退出前把写队列刷干净，否则最后几条 span 会丢
             log_event("app.stop")

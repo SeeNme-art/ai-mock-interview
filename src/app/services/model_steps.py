@@ -59,6 +59,10 @@ class InterviewModel:
                 field = exc.diagnostic["field"]
                 prompt += f"\n上次评分未通过校验，字段 {field}，原因是{exc}。请重新生成完整评分。"
             except SessionError as exc:
+                if exc.code == "RECOVERED_ATTEMPT":
+                    if attempt < self._attempts:
+                        continue
+                    raise SessionError("CALL_ALREADY_RECORDED", "恢复时已达到调用次数上限") from None
                 if exc.code not in {"MODEL_UNAVAILABLE", "OUTPUT_INVALID"} or attempt == self._attempts:
                     raise
                 if role == "probe" and exc.code == "OUTPUT_INVALID":

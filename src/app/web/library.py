@@ -218,6 +218,8 @@ def run_deletion(path: Path, observe: Path, job: str) -> None:
                 if not db.execute("SELECT 1 FROM interview_session WHERE id=? AND delete_state='deleting'", (session_id,)).fetchone():
                     raise ValueError("session not marked for deletion")
                 _purge_backups(db, path, session_id)
+                from app.workflow.checkpoints import purge_checkpoints
+                purge_checkpoints(path, session_id)
                 _purge_observation(observe, session_id)
                 for statement in (
                     "DELETE FROM report_revision WHERE session_id=?",
