@@ -335,6 +335,7 @@ class WebInterviewTests(unittest.TestCase):
 
         contexts = []
         scoring_prompts = {}
+        probe_prompts = []
 
         def transport(body, _key, _timeout):
             request = json.loads(body)
@@ -358,6 +359,9 @@ class WebInterviewTests(unittest.TestCase):
                     ref["quote"] = "REJECTED_PRIVATE_MARKER"
             elif exchanges[-1]["answer"] == "合成引用校验":
                 result = {"answer_state": "complete", "should_probe": False, "reason": "直接进入评分"}
+                probe_prompts.append(request["messages"][0]["content"])
+                if len(probe_prompts) == 1:
+                    result["evidence_refs"] = [{**ref, "quote": "PRIVATE_PROBE_QUOTE"}]
             elif len(exchanges) == 1:
                 result = {"answer_state": "partial", "should_probe": True, "purpose": "deepen", "reason": "核对具体步骤",
                           "evidence_refs": [ref], "probe_question": "你会记录哪两项检查结果？"}
@@ -433,8 +437,23 @@ class WebInterviewTests(unittest.TestCase):
                      body={"expected_revision": state["revision"]})
         state = self.request("GET", base + "/state")
         turn = state["current"]
-        self.request("POST", f"/turns/{turn['turn_id']}/answer", key="invalid-evidence", status=202, body={
+        receipt = self.request("POST", f"/turns/{turn['turn_id']}/answer", key="invalid-evidence", status=202, body={
             "exchange_id": turn["exchange_id"], "expected_revision": state["revision"], "answer": "合成引用校验"})
+        self.assertEqual(len(probe_prompts), 2)
+        self.assertNotIn("PRIVATE_PROBE_QUOTE", probe_prompts[1])
+        self.assertTrue(store.flush())
+        trace_path = "/observe/traces/t_" + receipt["operation_id"]
+        trace = self.request("GET", trace_path)
+        steps = {s["name"]: s for s in trace["spans"]}
+        rejection = steps["probe.reject.1.evidence_refs.quote"]
+        self.assertEqual(rejection["parent_id"], steps["decide_follow_up"]["id"])
+        self.assertEqual(rejection["error"], "PROBE_EVIDENCE_NOT_FOUND")
+        self.assertEqual(steps["decide_follow_up"]["status"], "ok")
+        self.assertEqual(steps["deepseek.probe.2"]["status"], "ok")
+        self.assertEqual(trace["trace"]["total_tokens"], 800)
+        page = self.client.get(trace_path).text
+        self.assertIn("PROBE_EVIDENCE_NOT_FOUND", page)
+        self.assertNotIn("PRIVATE_PROBE_QUOTE", page + str(trace))
         state = self.request("GET", base + "/state")
         self.assertEqual((state["progress"]["answered"], state["progress"]["scored"]), (3, 1))
         prompts = scoring_prompts["合成引用校验"]
@@ -480,7 +499,8 @@ class WebInterviewTests(unittest.TestCase):
         self.assertEqual(self.request("GET", base + "/report"), latest)
         with closing(connect(self.settings.observe_db, readonly=True)) as db:
             dumped = "\n".join(db.iterdump())
-            for marker in ("RAW_PRIVATE_MARKER", "REJECTED_PRIVATE_MARKER", "fake-credential", "合成供应商拒绝", answer):
+            for marker in ("RAW_PRIVATE_MARKER", "REJECTED_PRIVATE_MARKER", "PRIVATE_PROBE_QUOTE",
+                           "fake-credential", "合成供应商拒绝", answer):
                 self.assertNotIn(marker, dumped)
         clone = self.request("POST", base + "/clone", key="clone", status=201)
         self.assertFalse(self.request("GET", f"/sessions/{clone['session_id']}/state")["cloud_assistance"])

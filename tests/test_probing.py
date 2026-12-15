@@ -137,6 +137,36 @@ class ProbingTests(unittest.TestCase):
 
     def test_direct_repetition_of_frozen_answer_point_is_rejected(self):
         self.assert_rejected_proposal(lambda ctx: self.propose(ctx, "参考答案是" + ctx.reference_points[0] + "，请继续解释。"))
+        with closing(connect(self.db, readonly=True)) as db:
+            version = db.execute("SELECT version_context_json FROM operation_step WHERE operation_id=?",
+                                 (self.operation,)).fetchone()[0]
+        self.assertEqual(json.loads(version)["validation_failure"],
+                         {"stage": "business", "reason": "ANSWER_LEAK", "field": "probe_question"})
+
+    def test_failed_model_retry_persists_only_safe_final_diagnostic_and_replays(self):
+        from app.services.model_steps import InterviewModel
+
+        gateway = Mock()
+        gateway.invoke_json.side_effect = [
+            {"should_probe": False, "reason": "PRIVATE_REASON"},
+            {"answer_state": "complete", "should_probe": False, "reason": "PRIVATE_REASON",
+             "PRIVATE_FIELD": "PRIVATE_VALUE"},
+        ]
+        model = InterviewModel(gateway, max_output_tokens=1200)
+        result = run_answer(self.db, self.session, self.operation, model=model)
+        self.assertEqual(run_answer(self.db, self.session, self.operation, model=model), result)
+        self.assertEqual(gateway.invoke_json.call_count, 2)
+        self.assertNotIn("PRIVATE", gateway.invoke_json.call_args.kwargs["system_prompt"])
+        state = self.state()
+        self.assertEqual(state["current"]["answer"], ANSWER)
+        self.assertEqual(state["operation"]["decision"], "score_pending")
+        self.assertNotIn("validation_failure", str(state))
+        with closing(connect(self.db, readonly=True)) as db:
+            row = db.execute("SELECT version_context_json, result_json FROM operation_step WHERE operation_id=?",
+                             (self.operation,)).fetchone()
+        self.assertNotIn("PRIVATE", str(tuple(row)))
+        self.assertEqual(json.loads(row[0])["validation_failure"],
+                         {"stage": "schema", "reason": "UNEXPECTED_FIELD", "field": "unknown"})
 
     def test_provider_failure_records_system_reason_and_keeps_answer(self):
         proposer = Mock(side_effect=TimeoutError("synthetic failure"))

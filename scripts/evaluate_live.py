@@ -92,8 +92,10 @@ def _model_result(case, bank, model, session, operation):
             raise
 
     start = monotonic()
+    probe_diagnostic = {}
     try:
-        proposal, reason, probe_error = _decide(probe, lambda context: call(model.propose, context))
+        proposal, reason, probe_error = _decide(probe, lambda context: call(model.propose, context),
+                                                diagnostic=probe_diagnostic)
     except SessionError as exc:
         if exc.code not in STOP_CODES:
             raise
@@ -116,7 +118,7 @@ def _model_result(case, bank, model, session, operation):
         "id": case["id"], "task_type": case["task_type"], "stop": stop,
         "probe": {"valid": proposal is not None or reason == "round_limit",
                   "acceptable": (proposal is not None or reason == "round_limit") and decision in expected["probe"],
-                  "reason": reason, "error": probe_error, "elapsed_s": probe_time,
+                  "reason": reason, "error": probe_error, "diagnostic": probe_diagnostic, "elapsed_s": probe_time,
                   "output": proposal.model_dump(mode="json") if proposal is not None else None},
         "score": {"valid": score is not None,
                   "acceptable": bool(values) and all(low <= values.get(key, -1) <= high

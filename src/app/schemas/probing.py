@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, StringConstraints, model_validator
+from pydantic_core import PydanticCustomError
 
 from .scoring import EvidenceRef, ScoringInput
 
@@ -24,9 +25,11 @@ class ProbeProposal(ScoringInput):
     def match_decision(self) -> Self:
         if self.should_probe:
             if self.answer_state in {"off_topic", "exhausted", "complete"}:
-                raise ValueError("收尾状态不得继续追问")
-            if self.purpose is None or self.probe_question is None or not self.evidence_refs:
-                raise ValueError("追问建议缺少目的、题面或证据")
+                raise PydanticCustomError("state_conflict", "收尾状态不得继续追问", {"field": "answer_state"})
+            for field in ("purpose", "probe_question", "evidence_refs"):
+                if not getattr(self, field):
+                    raise PydanticCustomError("probe_missing", "追问建议缺少 {field}", {"field": field})
         elif self.purpose is not None or self.probe_question is not None:
-            raise ValueError("收尾建议不得附带追问题面或目的")
+            field = "purpose" if self.purpose is not None else "probe_question"
+            raise PydanticCustomError("probe_unexpected", "收尾建议不得附带 {field}", {"field": field})
         return self

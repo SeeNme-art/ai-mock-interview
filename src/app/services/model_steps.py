@@ -5,11 +5,12 @@ from dataclasses import asdict
 import json
 from typing import Callable
 
+from app.core.tracing import active_span
 from app.db.business import SessionError
 from app.db.sqlite import canonical_json
 from app.services.evaluation import EvaluationContext, complete_model_assessment, validate_evaluation_response
 from app.services.model_gateway import DeepSeekGateway
-from app.services.probing import ProbeContext, _validate_proposal
+from app.services.probing import ProbeContext, ProbeOutputError, _validate_proposal, probe_diagnostic
 from app.services.scoring import AssessmentOutputError
 
 PROMPT_VERSION = "interview-json-v11"
@@ -85,6 +86,12 @@ class InterviewModel:
                     if attempt < self._attempts:
                         continue
                     raise SessionError("CALL_ALREADY_RECORDED", "恢复时已达到调用次数上限") from None
+                if role == "probe" and exc.code == "OUTPUT_INVALID":
+                    # A successful retry must not erase the previous rejection in TraceLab.
+                    detail = probe_diagnostic(exc)
+                    with active_span(f"probe.reject.{attempt}.{detail['field']}") as rejected:
+                        if rejected is not None:
+                            rejected.error = "PROBE_" + detail["reason"]
                 if exc.code not in {"MODEL_UNAVAILABLE", "OUTPUT_INVALID"} or attempt == self._attempts:
                     raise
                 if role == "probe" and exc.code == "OUTPUT_INVALID":
@@ -109,12 +116,9 @@ class InterviewModel:
 
     def propose(self, session_id: str, operation_id: str, context: ProbeContext) -> dict:
         def normalize(value: dict) -> dict:
-            try:
-                proposal = _validate_proposal(value, context)
-                if proposal.answer_state is None:
-                    raise ValueError("云端追问缺少回答状态")
-            except ValueError:
-                raise SessionError("OUTPUT_INVALID", "追问内容未通过校验") from None
+            proposal = _validate_proposal(value, context)
+            if proposal.answer_state is None:
+                raise ProbeOutputError("schema", "MISSING_FIELD", "answer_state")
             return value
 
         return self._request(session_id, operation_id, "decide_follow_up", "probe", _PROBE_PROMPT, {

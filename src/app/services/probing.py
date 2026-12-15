@@ -13,14 +13,47 @@ from typing import Callable
 from unicodedata import normalize
 from uuid import uuid4
 
+from pydantic import ValidationError
+
 from app.db.business import SessionError, check_business_schema, find_operation, find_session
 from app.db.sqlite import canonical_json, connect
 from app.schemas.probing import ProbeProposal
+from app.schemas.scoring import EvidenceRef
 from app.services.answers import ExchangeRecord, read_exchanges
-from app.services.scoring import locate_evidence
+from app.services.scoring import AssessmentOutputError, locate_evidence
 
 STEP = "decide_follow_up"
 MAX_PROBES = 2
+
+
+class ProbeOutputError(SessionError):
+    """Keep the public error code stable. Only persist fixed diagnostic labels."""
+
+    def __init__(self, stage: str, reason: str, field: str, message: str = "追问内容未通过校验"):
+        super().__init__("OUTPUT_INVALID", message)
+        self.diagnostic = {"stage": stage, "reason": reason, "field": field}
+
+
+def _schema_failure(exc: ValidationError) -> ProbeOutputError:
+    # Pydantic locations can contain arbitrary model-supplied keys, even with hide_input_in_errors.
+    error = exc.errors(include_input=False, include_url=False)[0]
+    reason = {"missing": "MISSING_FIELD", "probe_missing": "MISSING_FIELD",
+              "extra_forbidden": "UNEXPECTED_FIELD", "probe_unexpected": "UNEXPECTED_FIELD",
+              "state_conflict": "STATE_CONFLICT"}.get(error["type"], "INVALID_FIELD")
+    loc = error["loc"]
+    field = loc[0] if loc else error.get("ctx", {}).get("field", "proposal")
+    if field not in ProbeProposal.model_fields:
+        field = "unknown" if loc else "proposal"
+    elif field == "evidence_refs" and len(loc) == 3:
+        field += "." + (loc[2] if loc[2] in EvidenceRef.model_fields else "unknown")
+    return ProbeOutputError("schema", reason, field)
+
+
+def probe_diagnostic(exc: SessionError) -> dict[str, str]:
+    if isinstance(exc, ProbeOutputError):
+        return exc.diagnostic
+    # A gateway rejection can precede JSON validation. Do not guess the failing field.
+    return {"stage": "gateway", "reason": "INVALID_RESPONSE", "field": "response"}
 
 
 @dataclass(frozen=True)
@@ -61,32 +94,44 @@ def _repeated_question(question: str, asked: tuple[str, ...]) -> bool:
 
 
 def _validate_proposal(value: object, context: ProbeContext) -> ProbeProposal:
-    proposal = ProbeProposal.model_validate(value)
+    try:
+        proposal = ProbeProposal.model_validate(value)
+    except ValidationError as exc:
+        raise _schema_failure(exc) from None
     answers = {exchange.id: exchange.answer for exchange in context.exchanges if exchange.answer is not None}
-    evidence = [locate_evidence(ref, answers) for ref in proposal.evidence_refs]
+    evidence = []
+    for ref in proposal.evidence_refs:
+        if ref.exchange_id not in answers:
+            raise ProbeOutputError("business", "UNKNOWN_EXCHANGE", "evidence_refs.exchange_id")
+        try:
+            evidence.append(locate_evidence(ref, answers))
+        except AssessmentOutputError:
+            raise ProbeOutputError("business", "EVIDENCE_NOT_FOUND", "evidence_refs.quote") from None
     if proposal.should_probe:
         if not any(ref.exchange_id == context.exchanges[-1].id for ref in evidence):
-            raise ValueError("追问必须引用当前轮的已提交答案")
+            raise ProbeOutputError("business", "MISSING_LATEST", "evidence_refs.exchange_id")
         latest = context.exchanges[-1]
         if latest.round_no and any(_compare_text(latest.answer) == _compare_text(old.answer)
                                    for old in context.exchanges[:-1] if old.answer):
-            raise ValueError("重复提交的回答没有新线索")
+            raise ProbeOutputError("business", "REPEATED_ANSWER", "should_probe", "重复提交的回答没有新线索")
         question = proposal.probe_question
         key = _compare_text(question)
-        if not key or not question.isprintable() or _repeated_question(question, context.asked_questions):
-            raise ValueError("追问题面不可用或重复")
+        if not key or not question.isprintable():
+            raise ProbeOutputError("business", "INVALID_QUESTION", "probe_question")
+        if _repeated_question(question, context.asked_questions):
+            raise ProbeOutputError("business", "REPEATED_QUESTION", "probe_question")
         if any(re.search(r"(?<![a-zA-Z0-9_])" + re.escape(item.id) + r"(?![a-zA-Z0-9_])", question)
                for item in context.exchanges):
-            raise ValueError("追问题面包含内部编号")
+            raise ProbeOutputError("business", "INTERNAL_ID", "probe_question")
         visible = [_compare_text(text) for text in (*context.asked_questions, *answers.values())]
         for point in map(_compare_text, context.reference_points):
             if point and point in key:
-                raise ValueError("追问题面直接复述了参考答案")
+                raise ProbeOutputError("business", "ANSWER_LEAK", "probe_question")
             # Block copied clauses, while allowing the interviewer to quote the candidate.
             for i in range(len(point) - 6):
                 phrase = point[i:i + 7]
                 if phrase in key and not any(phrase in known for known in visible):
-                    raise ValueError("追问引入了未讨论的参考答案片段")
+                    raise ProbeOutputError("business", "ANSWER_LEAK", "probe_question")
     return proposal.model_copy(update={"evidence_refs": evidence})
 
 
@@ -118,7 +163,8 @@ def _load_work(db: sqlite3.Connection, session_id: str, operation_id: str, epoch
     return ProbeContext(turn["id"], question["objective"], exchanges, asked, reference), None
 
 
-def _decide(context: ProbeContext, proposer: DemoProposer | None) -> tuple[ProbeProposal | None, str, str | None]:
+def _decide(context: ProbeContext, proposer: DemoProposer | None, *,
+            diagnostic: dict[str, str] | None = None) -> tuple[ProbeProposal | None, str, str | None]:
     if context.exchanges[-1].round_no >= MAX_PROBES:
         return None, "round_limit", None
     if proposer is None:
@@ -132,11 +178,15 @@ def _decide(context: ProbeContext, proposer: DemoProposer | None) -> tuple[Probe
                         "CLOUD_BUDGET_MISMATCH", "BUDGET_NOT_CONFIGURED", "INPUT_TOO_LARGE", "USAGE_OVER_PLAN"}:
             return None, "provider_unavailable", exc.code
         if exc.code == "OUTPUT_INVALID":
+            if diagnostic is not None:
+                diagnostic.update(probe_diagnostic(exc))
             return None, "invalid_proposal", exc.code
         raise
     except OSError:
         return None, "provider_unavailable", "MODEL_UNAVAILABLE"
     except ValueError:
+        if diagnostic is not None:
+            diagnostic.update(stage="proposer", reason="INVALID_PROPOSAL", field="proposal")
         return None, "invalid_proposal", "OUTPUT_INVALID"
     return proposal, "probe" if proposal.should_probe else "no_probe", None
 
@@ -148,7 +198,8 @@ def process_answer(path: Path, session_id: str, operation_id: str, epoch: int, p
         context, saved = _load_work(db, session_id, operation_id, epoch)
     if saved is not None:
         return {key: saved[key] for key in ("turn_id", "exchange_id")}
-    proposal, reason_code, error_code = _decide(context, proposer)
+    diagnostic = {}
+    proposal, reason_code, error_code = _decide(context, proposer, diagnostic=diagnostic)
 
     with closing(connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -176,6 +227,8 @@ def process_answer(path: Path, session_id: str, operation_id: str, epoch: int, p
         result["refs"] = refs
         now = datetime.now(UTC).isoformat()
         version = {"proposer": None if reason_code == "round_limit" else model_version}
+        if diagnostic:
+            version["validation_failure"] = diagnostic
         db.execute("INSERT INTO operation_step VALUES (?,?,'succeeded',?,1,?)",
                    (operation_id, STEP, canonical_json(result), canonical_json(version)))
         db.execute("UPDATE operation SET status='succeeded',result_refs_json=?,error_code=?,updated_at=? WHERE id=?",

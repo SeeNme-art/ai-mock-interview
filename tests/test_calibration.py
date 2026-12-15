@@ -105,6 +105,61 @@ class CalibrationTests(unittest.TestCase):
         gateway.invoke_json.return_value = {"answer_state": "off_topic", "should_probe": False, "reason": "无关"}
         self.assertFalse(model.propose("s", "o", ctx)["should_probe"])
 
+    def test_probe_rejections_are_classified_without_echoing_provider_data(self):
+        from app.core.telemetry import safe_error
+        from app.db.business import SessionError
+
+        case = self.cases[1]
+        ref = {"exchange_id": "e0", "quote": case["answer"]}
+        valid = {"answer_state": "partial", "should_probe": True, "purpose": "clarify",
+                 "reason": "PRIVATE_REASON", "probe_question": "如何选择下一步？", "evidence_refs": [ref]}
+        checks = [
+            ({"should_probe": "true"}, "schema", "INVALID_FIELD", "should_probe"),
+            ({"answer_state": None}, "schema", "MISSING_FIELD", "answer_state"),
+            ({"answer_state": "complete"}, "schema", "STATE_CONFLICT", "answer_state"),
+            ({"purpose": None}, "schema", "MISSING_FIELD", "purpose"),
+            ({"probe_question": None}, "schema", "MISSING_FIELD", "probe_question"),
+            ({"evidence_refs": []}, "schema", "MISSING_FIELD", "evidence_refs"),
+            ({"should_probe": False}, "schema", "UNEXPECTED_FIELD", "purpose"),
+            ({"PRIVATE_KEY": "x"}, "schema", "UNEXPECTED_FIELD", "unknown"),
+            ({"evidence_refs": [{**ref, "PRIVATE_KEY": "x"}]}, "schema", "UNEXPECTED_FIELD", "evidence_refs.unknown"),
+            ({"evidence_refs": [{"exchange_id": "e0"}]}, "schema", "MISSING_FIELD", "evidence_refs.quote"),
+            ({"evidence_refs": [{**ref, "quote": "PRIVATE_QUOTE"}]}, "business", "EVIDENCE_NOT_FOUND", "evidence_refs.quote"),
+            ({"evidence_refs": [{**ref, "exchange_id": "private"}]}, "business", "UNKNOWN_EXCHANGE", "evidence_refs.exchange_id"),
+            ({"probe_question": "？？"}, "business", "INVALID_QUESTION", "probe_question"),
+            ({"probe_question": case["question"]}, "business", "REPEATED_QUESTION", "probe_question"),
+            ({"probe_question": "请解释 e0 的依据？"}, "business", "INTERNAL_ID", "probe_question"),
+            (SessionError("OUTPUT_INVALID", "PRIVATE_JSON"), "gateway", "INVALID_RESPONSE", "response"),
+        ]
+        for change, stage, reason, field in checks:
+            with self.subTest(reason=reason, field=field):
+                gateway = Mock()
+                output = {**valid, **change} if isinstance(change, dict) else change
+                gateway.invoke_json.side_effect = [output, {}]
+                model = InterviewModel(gateway, max_output_tokens=1200, retries=0)
+                probe = _model_result(case, self.bank, model, "s", "o")["probe"]
+                self.assertEqual(probe["diagnostic"], {"stage": stage, "reason": reason, "field": field})
+                self.assertEqual((probe["error"], probe["reason"]), ("OUTPUT_INVALID", "invalid_proposal"))
+                self.assertFalse(probe["valid"] or probe["acceptable"])
+                self.assertNotIn("PRIVATE", str(probe))
+                self.assertEqual(safe_error("PROBE_" + reason), "PROBE_" + reason)
+
+    def test_probe_requires_current_evidence_and_does_not_diagnose_provider_outage_as_validation(self):
+        from evaluate_live import STRATEGY_SET, frozen_cases
+        from app.db.business import SessionError
+
+        case = next(c for c in frozen_cases(STRATEGY_SET) if c["id"] == "S19")
+        old = {"exchange_id": "e0", "quote": case["prior_exchanges"][0]["answer"]}
+        proposal = {"answer_state": "partial", "should_probe": True, "purpose": "clarify",
+                    "reason": "补充", "probe_question": "如何检查修复结果？", "evidence_refs": [old]}
+        gateway = Mock()
+        gateway.invoke_json.side_effect = [proposal, {}, SessionError("MODEL_UNAVAILABLE", "PRIVATE"), {}]
+        model = InterviewModel(gateway, max_output_tokens=1200, retries=0)
+        first = _model_result(case, self.bank, model, "s", "o")["probe"]
+        self.assertEqual(first["diagnostic"]["reason"], "MISSING_LATEST")
+        second = _model_result(case, self.bank, model, "s", "o")["probe"]
+        self.assertEqual((second["reason"], second["diagnostic"]), ("provider_unavailable", {}))
+
     def test_rewording_and_preamble_do_not_create_a_new_follow_up(self):
         from app.services.probing import _repeated_question
 
