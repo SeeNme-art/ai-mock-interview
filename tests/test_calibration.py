@@ -137,6 +137,53 @@ class CalibrationTests(unittest.TestCase):
                 self.assertNotIn("score_ranges", prompt)
                 self.assertNotIn('"level"', prompt)
 
+    def test_validation_review_covers_frozen_project_cases_without_changing_ranges(self):
+        from evaluate_live import DATASET, STRATEGY_SET, frozen_cases
+
+        review = json.loads((DATASET.parent / "validation_evidence_review.json").read_bytes())
+        source = json.loads((DATASET.parent / "strategy.json").read_bytes())
+        self.assertEqual(review["source"], source["version"])
+        projects = {c["id"]: c for c in frozen_cases(STRATEGY_SET) if c["task_type"] == "project"}
+        self.assertEqual(review["cases"].keys(), projects.keys())
+        self.assertEqual({r["anchor"] for r in review["cases"].values()}, set(range(5)))
+        for case_id, entry in review["cases"].items():
+            with self.subTest(case=case_id):
+                low, high = projects[case_id]["expected"]["score_ranges"]["validation_evidence"]
+                self.assertIn(entry["anchor"], range(low, high + 1))
+                self.assertTrue(entry["reason"].strip())
+
+    def test_evidence_boundaries_preserve_scores_and_keep_labels_out_of_requests(self):
+        from evaluate_live import STRATEGY_SET, frozen_cases
+
+        cases = {c["id"]: c for c in frozen_cases(STRATEGY_SET)}
+        # Synthetic outputs exercise the evaluator, not the model's semantic judgment.
+        for case_id, value, accepted in (("S13", 1, True), ("S13", 2, False),
+                                          ("S19", 2, True), ("S19", 0, False)):
+            with self.subTest(case=case_id, value=value):
+                case = cases[case_id]
+                gateway = Mock()
+                gateway.invoke_json.side_effect = [
+                    {"answer_state": "exhausted", "should_probe": False, "reason": "模拟收尾"},
+                    {"dimensions": {
+                        "implementation_ownership": {"value": 2, "reason": "说明本人动作", "evidence": [
+                            {"exchange_id": "e0", "quote": case["prior_exchanges"][0]["answer"]}]},
+                        "validation_evidence": {"value": value, "reason": "模拟证据评价", "evidence": [
+                            {"exchange_id": "e1", "quote": case["answer"]}]},
+                    }},
+                ]
+                model = InterviewModel(gateway, max_output_tokens=1200, retries=0)
+                score = _model_result(case, self.bank, model, "s", "o")["score"]
+                self.assertTrue(score["valid"])
+                self.assertEqual(score["acceptable"], accepted)
+                self.assertEqual(score["output"]["dimensions"]["validation_evidence"]["value"], value)
+                probe, evaluation = gateway.invoke_json.call_args_list
+                prompt = evaluation.kwargs["system_prompt"]
+                self.assertIn("1分：只说检查过", prompt)
+                self.assertIn("2分：有具体检查对象", prompt)
+                self.assertIn("失败条件与现象", prompt)
+                self.assertNotIn("validation_evidence", probe.kwargs["system_prompt"])
+                self.assertNotIn(case_id, prompt + evaluation.kwargs["user_prompt"])
+
     def test_repeated_answer_does_not_support_second_probe(self):
         from dataclasses import replace
         from app.services.probing import _validate_proposal
