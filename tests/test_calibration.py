@@ -57,7 +57,7 @@ class CalibrationTests(unittest.TestCase):
 
     def test_probe_does_not_supply_unseen_answer_clauses(self):
         from dataclasses import replace
-        from app.services.probing import _validate_proposal
+        from app.services.probing import ProbeOutputError, _validate_proposal
 
         ctx, _ = _fixture(self.cases[1], self.bank)
         ctx = replace(ctx, reference_points=("包含无关或重复上下文，应比较证据覆盖和成本",))
@@ -68,8 +68,54 @@ class CalibrationTests(unittest.TestCase):
             _validate_proposal(proposal, ctx)
         with self.assertRaises(ValueError):
             _validate_proposal({**proposal, "probe_question": "你在 e0 回答中指什么？"}, ctx)
-        known = replace(ctx, asked_questions=("如何判断无关或重复上下文？",))
-        _validate_proposal(proposal, known)
+        other_turn = replace(ctx, asked_questions=("如何判断无关或重复上下文？", *ctx.asked_questions))
+        with self.assertRaises(ProbeOutputError) as error:
+            _validate_proposal(proposal, other_turn)
+        self.assertEqual(error.exception.diagnostic["reason"], "ANSWER_LEAK")
+        current = replace(ctx.exchanges[0], question="如何判断无关或重复上下文？")
+        _validate_proposal(proposal, replace(other_turn, exchanges=(current,)))
+
+    def test_project_probe_keeps_current_history_but_excludes_private_context_even_on_retry(self):
+        from dataclasses import replace
+        from evaluate_live import STRATEGY_SET, frozen_cases
+
+        case = next(c for c in frozen_cases(STRATEGY_SET) if c["id"] == "S19")
+        ctx, _ = _fixture(case, self.bank)
+        ctx = replace(ctx, objective="PRIVATE_OBJECTIVE", reference_points=("PRIVATE_REFERENCE",),
+                      project_field="PRIVATE_UNKNOWN_FIELD", asked_questions=("PRIVATE_PRIOR", *ctx.asked_questions))
+        gateway = Mock()
+        gateway.invoke_json.side_effect = [{}, {"answer_state": "complete", "should_probe": False, "reason": "测试"}]
+        InterviewModel(gateway, max_output_tokens=1200).propose("s", "o", ctx)
+        first, retry = gateway.invoke_json.call_args_list
+        self.assertEqual(first.kwargs["user_prompt"], retry.kwargs["user_prompt"])
+        payload = json.loads(first.kwargs["user_prompt"])
+        self.assertEqual(set(payload), {"task_type", "scope", "exchanges"})
+        self.assertEqual(payload["task_type"], "project")
+        self.assertIn("主问题明确询问", payload["scope"])
+        self.assertEqual(payload["exchanges"], [
+            {"id": "e0", "round_no": 0, **case["prior_exchanges"][0]},
+            {"id": "e1", "round_no": 1, "question": case["question"], "answer": case["answer"]},
+        ])
+        for call in (first, retry):
+            request = call.kwargs["system_prompt"] + call.kwargs["user_prompt"]
+            self.assertNotIn("PRIVATE_", request)
+            self.assertNotIn("asked_questions", request)
+            self.assertNotIn(case["material"], request)
+
+    def test_probe_scope_is_independent_of_eval_labels(self):
+        from evaluate_live import STRATEGY_SET, frozen_cases
+
+        case = next(c for c in frozen_cases(STRATEGY_SET) if c["id"] == "S08")
+        changed = {**case, "expected": {**case["expected"], "probe": [True],
+                                       "score_ranges": {"validation_evidence": [0, 0]}}}
+        gateway = Mock()
+        gateway.invoke_json.return_value = {"answer_state": "complete", "should_probe": False, "reason": "测试"}
+        model = InterviewModel(gateway, max_output_tokens=1200)
+        for sample in (case, changed):
+            ctx, _ = _fixture(sample, self.bank)
+            model.propose("s", "o", ctx)
+        first, second = gateway.invoke_json.call_args_list
+        self.assertEqual(first, second)
 
     def test_compare_live_rejects_changed_labels_and_reports_each_regression(self):
         from compare_live import compare

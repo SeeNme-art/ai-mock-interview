@@ -34,7 +34,10 @@ ANSWER = "我先保存处理条件，再用固定查询和对照样本复跑。"
 
 
 def _fixture_transport(case: str):
+    first_exchange_id = None
+
     def send(body: bytes, _key: str, _timeout: int) -> tuple[int, bytes]:
+        nonlocal first_exchange_id
         if case in ("provider-failure", "budget"):
             return 503, b""
         request = json.loads(body)
@@ -50,9 +53,10 @@ def _fixture_transport(case: str):
                 for key in rubric["applicable_dimensions"]
             }}
         else:
-            should_probe = last["round_no"] < 2 and context["asked_questions"] == [
-                item["question"] for item in context["exchanges"]
-            ]
+            main_id = context["exchanges"][0]["id"]
+            if first_exchange_id is None:
+                first_exchange_id = main_id
+            should_probe = last["round_no"] < 2 and main_id == first_exchange_id
             result = {"should_probe": should_probe, "answer_state": "partial" if should_probe else "complete",
                       "reason": "固定决定用于验证轮次"}
             if should_probe:

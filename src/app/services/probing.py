@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from app.db.business import SessionError, check_business_schema, find_operation, find_session
 from app.db.sqlite import canonical_json, connect
 from app.schemas.probing import ProbeProposal
-from app.schemas.scoring import EvidenceRef
+from app.schemas.scoring import EvidenceRef, TaskType
 from app.services.answers import ExchangeRecord, read_exchanges
 from app.services.scoring import AssessmentOutputError, locate_evidence
 
@@ -63,6 +63,8 @@ class ProbeContext:
     exchanges: tuple[ExchangeRecord, ...]
     asked_questions: tuple[str, ...] = field(repr=False)
     reference_points: tuple[str, ...] = field(repr=False)
+    task_type: TaskType
+    project_field: str | None = None
 
 
 DemoProposer = Callable[[ProbeContext], object]
@@ -123,7 +125,8 @@ def _validate_proposal(value: object, context: ProbeContext) -> ProbeProposal:
         if any(re.search(r"(?<![a-zA-Z0-9_])" + re.escape(item.id) + r"(?![a-zA-Z0-9_])", question)
                for item in context.exchanges):
             raise ProbeOutputError("business", "INTERNAL_ID", "probe_question")
-        visible = [_compare_text(text) for text in (*context.asked_questions, *answers.values())]
+        # Other turns are only for deduplication. They cannot make a hidden answer clause public here.
+        visible = [_compare_text(text) for e in context.exchanges for text in (e.question, e.answer) if text]
         for point in map(_compare_text, context.reference_points):
             if point and point in key:
                 raise ProbeOutputError("business", "ANSWER_LEAK", "probe_question")
@@ -160,7 +163,8 @@ def _load_work(db: sqlite3.Connection, session_id: str, operation_id: str, epoch
     question = json.loads(turn["question_snapshot_json"])
     rubric = json.loads(turn["rubric_snapshot_json"])
     reference = tuple(rubric.get("answer_points", ())) + tuple(rubric.get("acceptable_alternatives", ()))
-    return ProbeContext(turn["id"], question["objective"], exchanges, asked, reference), None
+    return ProbeContext(turn["id"], question["objective"], exchanges, asked, reference,
+                        task_type=turn["task_type"], project_field=question.get("project_field")), None
 
 
 def _decide(context: ProbeContext, proposer: DemoProposer | None, *,

@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -419,6 +419,49 @@ class AdvancementTests(unittest.TestCase):
         facts = [item["question_snapshot"] for item in report["items"] if item["task_type"] == "project"]
         self.assertEqual([(item["project_ref"], item["project_field"], item["project_quote"]) for item in facts],
                          [("p_1", "action", "实现检索分块"), ("p_1", "result", "以固定查询对比结果")])
+
+    def test_mixed_probes_limit_material_to_published_turn_but_reject_earlier_questions(self):
+        from app.services.model_steps import InterviewModel
+
+        self.plan(mixed=True)
+        self.start()
+        gateway = Mock()
+        model = InterviewModel(gateway, max_output_tokens=1200, retries=0)
+        first_question = self.state()["current"]["question"]
+        for seq in range(1, 6):
+            current = self.state()["current"]
+            gateway.invoke_json.return_value = {"answer_state": "complete", "should_probe": False, "reason": "测试"}
+            if seq == 5:
+                gateway.invoke_json.return_value = {
+                    "answer_state": "partial", "should_probe": True, "reason": "测试跨题查重",
+                    "probe_question": first_question, "purpose": "clarify",
+                    "evidence_refs": [{"exchange_id": current["exchange_id"], "quote": ANSWER}],
+                }
+            operation = self.respond()
+            run_answer(self.db, self.session, operation, model=model)
+            raw = gateway.invoke_json.call_args.kwargs["user_prompt"]
+            payload = json.loads(raw)
+            self.assertEqual(set(payload), {"task_type", "scope", "exchanges"})
+            self.assertEqual(payload["exchanges"], [{"id": current["exchange_id"], "round_no": 0,
+                                                    "question": current["question"], "answer": ANSWER}])
+            self.assertEqual(raw.count("实现检索分块"), int(seq == 2))
+            self.assertEqual(raw.count("以固定查询对比结果"), int(seq == 4))
+            if seq in (2, 4):
+                self.assertEqual(payload["task_type"], "project")
+                self.assertIn("本人具体承担" if seq == 2 else "如何核对", payload["scope"])
+            else:
+                self.assertEqual(payload["task_type"], "knowledge")
+                self.assertIn("技术判断", payload["scope"])
+            if seq == 5:
+                self.assertNotIn(first_question, raw)
+                with closing(connect(self.db, readonly=True)) as db:
+                    row = db.execute("SELECT version_context_json FROM operation_step WHERE operation_id=?",
+                                     (operation,)).fetchone()
+                self.assertEqual(json.loads(row[0])["validation_failure"]["reason"], "REPEATED_QUESTION")
+            else:
+                score, _ = accept_evaluation(self.db, self.session, operation, self.state()["revision"], f"score-{seq}")
+                run_evaluation(self.db, self.session, score, self.assessment)
+                self.advance(f"after-{seq}")
 
     def test_failed_skip_acceptance_rolls_back_and_preparation_failure_can_resume_in_a_new_process(self):
         self.plan()

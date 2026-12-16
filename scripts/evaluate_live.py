@@ -54,7 +54,10 @@ def _fixture(case: dict, bank: dict) -> tuple[ProbeContext, EvaluationContext]:
         "common_errors": question.common_errors if question else [],
     }
     objective = case.get("objective", case["question"])
-    probe = ProbeContext(case["id"], objective, exchanges, tuple(pair["question"] for pair in prior), tuple(points))
+    # Synthetic questions can cover multiple project fields. Never infer scope from expected scores.
+    reference = tuple(points) + tuple(assessment["acceptable_alternatives"])
+    probe = ProbeContext(case["id"], objective, exchanges, tuple(pair["question"] for pair in prior),
+                         reference, task_type=case["task_type"])
     evaluate = EvaluationContext(case["id"], case["id"], case["task_type"], exchanges,
                                  canonical_json({"objective": objective, "confirmed_material": case["material"]}),
                                  canonical_json(assessment), canonical_json([{"id": ref} for ref in refs]))
